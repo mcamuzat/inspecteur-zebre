@@ -1,0 +1,56 @@
+#root {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem;
+  text-align: center;
+}
+
+
+
+
+.card {
+  padding: 2em;
+}
+
+.read-the-docs {
+  color: #888;
+}
+
+
+.container {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(0, 1fr));
+  grid-template-rows:minmax(0, 1fr);
+  grid-column-gap:5px;
+  margin:0 auto 1rem auto
+}
+
+.column {
+  font-size:.875rem;
+  text-align:center;
+}
+
+.column ul {
+  padding:2px 0;
+  margin:0;
+  list-style-type:none;
+  background-color:#e9ecef;
+  border:1px solid #aeb9c4
+}
+
+.column ul li {
+  padding:2px 4px
+}
+.column ul li select {
+  background-color:#fff;
+  border:3px solid #dee2e6;
+  width:100%;
+  height:30px
+}
+
+.red {
+  color: red;
+}
+.strip {
+  text-decoration: line-through;
+}
