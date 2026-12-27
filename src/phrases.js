@@ -99,6 +99,14 @@ export function testimony(person, seen) {
   return `J'ai vu ${someone} ${word(seen).seen}.`;
 }
 
+// Pour le mode « La soirée » : « dans la cuisine » et « la cuisine », « la hache ».
+export function roomWords(value) {
+  const place = WORDS.Room[value].seen;
+  return { place, the: place.replace(/^(dans|sur|à) /, "") };
+}
+
+export const weaponWords = (value) => ({ the: WORDS.Weapon[value].seen.replace(/^avec /, "") });
+
 // Le mot de la fin : items décrit le coupable, son nom d'abord.
 export function confession([name, ...rest]) {
   const facts = rest.map(is);
