@@ -54,3 +54,9 @@
 .strip {
   text-decoration: line-through;
 }
+
+.notes {
+  max-width: 48rem;
+  margin: 0 auto;
+  text-align: left;
+}

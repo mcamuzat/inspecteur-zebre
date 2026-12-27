@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './App.css'
 import random  from 'random';
+import { kindLabel, label, sentence } from './phrases.js'
 
 
 // https://www.shadertoy.com/view/4t3SWN
@@ -30,51 +31,14 @@ function setDifference(setA, setB) {
   return _difference;
 }
 
-function deepCloneLLS(list_of_lists_of_sets) {
-  let r_list_of_lists_of_sets = [];
-  for (let list_of_sets of list_of_lists_of_sets) {
-      let r_list_of_sets = [];
-      for (let set of list_of_sets) {
-          let r_set = new Set();
-          for (let x of set) {
-              r_set.add(x);
-          }
-          r_list_of_sets.push(r_set);
-      }
-      r_list_of_lists_of_sets.push(r_list_of_sets);
-  }
-  return r_list_of_lists_of_sets;
-}
-
-
-function isDeepEqualLLS(list_of_lists_of_sets_1, list_of_lists_of_sets_2) {
-  let equals = true;
-  for (let i = 0, n = list_of_lists_of_sets_1.length; i < n && equals; ++i) {
-      let list_of_sets_1 = list_of_lists_of_sets_1[i];
-      let list_of_sets_2 = list_of_lists_of_sets_2[i];
-      for (let j = 0, m = list_of_sets_1.length; j < m && equals; ++j) {
-          let set_1 = list_of_sets_1[j];
-          let set_2 = list_of_sets_2[j];
-          for (let x of set_1) {
-              if (set_2.has(x) === false) {
-                  equals = false;
-                  break;
-              }
-          }
-      }
-  }
-  return equals;
-}
-
+// Chance d'essayer d'abord un trait (homme/femme, tatouage, taille, intérieur)
+// comme prochain indice ; plus c'est haut, plus il y en a dans l'énigme.
+const TRAIT_CHANCE = 0.85;
 
 function generateRiddle(
   table,
   level,
-  minimal_conditions = false,
-  data,
-  max_seconds_for_minimizing = 0,
-  tries = 10,
-  max_solutions = 1) {
+  tries = 10) {
   if (level < 1 || level > 20) {
       return null;
   }
@@ -92,13 +56,10 @@ function generateRiddle(
   else if (m_objects <= 1 || n_attributes <= 0 || tries <= 0) {
       return null;
   }
-  let max_milliseconds_for_minimizing = max_seconds_for_minimizing * 1000;
   // si impair get the center
   let rules_for_relations = generateRules(m_objects, level);
 
   
-  let is_minimized = false;
-  let time_elapsed = false;
   let min_solutions = [];
   let min_relations = null;
   let relations = [];
@@ -130,114 +91,8 @@ function generateRiddle(
           }
           // on a tous essayé
           if (tries <= 0) {
-              relations = min_relations;
+              relations = removeUselessRelations(min_relations, table_wo_left);
               solutions = min_solutions;
-              if (minimal_conditions === false) {
-                  break;
-              }
-              let number_of_relations_min = relations.length;
-              let number_of_relations_before = relations.length;
-              var start_time = window.performance.now();
-              let main_q = [relations];
-              while (main_q.length > 0) {
-                  let current_relations = main_q.pop();
-                  for (let k = 0, n = current_relations.length;
-                      k < n; ++k) {
-                      let new_ranges = [];
-                      table_wo_left.forEach(item => {
-                          let rng = [];
-                          item.forEach(_ => {
-                              rng.push(new Set(item));
-                          });
-                          new_ranges.push(rng);
-                      });
-                      let new_relations = current_relations.slice();
-                      new_relations.pop(k);
-                      let changed = true;
-                      while (changed) {
-                          changed = updateRanges(new_relations, new_ranges,table_wo_left);
-                      }
-                      let possible_solutions = [];
-                      let q = [new_ranges];
-                      while (q.length > 0) {
-                          let current_ranges = q.pop();
-                          no_solutions = false;
-                          solved = true;
-                          for (let i = 0, n = current_ranges.length; i < n; ++i) {
-                              let rng = current_ranges[i];
-                              for (let j = 0, m = rng.length; j < m; ++j) {
-                                  let rs = rng[j];
-                                  if (rs.size === 0) {
-                                      no_solutions = true;
-                                      solved = false;
-                                      break;
-                                  }
-                                  else if (rs.size > 1) {
-                                      solved = false;
-                                  }
-                              }
-                              if (no_solutions) {
-                                  break;
-                              }
-                          }
-                          if (no_solutions) {
-                              continue;
-                          }
-                          if (solved) {
-                              if (possible_solutions.findIndex(x => isDeepEqualLLS(x, current_ranges)) === -1) {
-                                  possible_solutions.push(deepCloneLLS(current_ranges));
-                                  if (possible_solutions.length > max_solutions) {
-                                      break;
-                                  }
-                              }
-                              continue;
-                          }
-                          for (let i = 0, n = current_ranges.length; i < n; ++i) {
-                              let founded = false;
-                              let rng = current_ranges[i];
-                              for (let j = 0, m = rng.length; j < m; ++j) {
-                                  let rs = rng[j];
-                                  if (rs.size > 1) {
-                                      founded = true;
-                                      rs.forEach(r => {
-                                          let new_ranges = deepCloneLLS(current_ranges);
-                                          new_ranges[i][j] = new Set([r]);
-                                          let changed = true;
-                                          while (changed) {
-                                              changed = updateRanges(new_relations, new_ranges,table_wo_left);
-                                          }
-                                          q.push(new_ranges);
-                                      });
-                                      break;
-                                  }
-                              }
-                              if (founded) {
-                                  break;
-                              }
-                          }
-                      }
-                      if (1 <= possible_solutions.length && possible_solutions.length <= max_solutions) {
-                          let number_of_relations_after = new_relations.length;
-                          if (number_of_relations_min > number_of_relations_after) {
-                              number_of_relations_min = number_of_relations_after;
-                              relations = new_relations;
-                              solutions = possible_solutions;
-                              main_q.push(new_relations);
-                          }
-                      }
-                      var finish_time = window.performance.now();
-                      if (max_milliseconds_for_minimizing != null &&
-                          finish_time >= start_time + max_milliseconds_for_minimizing) {
-                          time_elapsed = true;
-                          break;
-                      }
-                  }
-                  if (time_elapsed) {
-                      break;
-                  }
-              }
-              is_minimized = number_of_relations_min < number_of_relations_before ||
-                  time_elapsed === false;
               break;
           }
           if (no_solutions || needs_clarification.length === 0) {
@@ -298,7 +153,7 @@ function generateRiddle(
               let use_data = arg[0];
               let n_args = arg[1];
               let cmp_function = arg[2];
-              let str_variants = arg[3];
+              let sentence_type = arg[3];
               let except_flag = arg.length >= 4 ? arg[4] : null;
               if (n_args === 3) {
                   permutations3.forEach(items => {
@@ -315,7 +170,7 @@ function generateRiddle(
                           return;
                       }
                       if (cmp_function(tj, t_next_j, t_next2_j)) {
-                          possible_variants.push([items, cmp_function, randomChoice(str_variants)]);
+                          possible_variants.push([items, cmp_function, sentence_type]);
                       }
                   });
               }
@@ -328,68 +183,80 @@ function generateRiddle(
                       if (except_flag === true && ti === t_next_i) {
                           return;
                       }
+                      if (ti === t_next_i && tj === t_next_j) {
+                          return;
+                      }
                       if (cmp_function(tj, t_next_j)) {
-                          possible_variants.push([items, cmp_function, randomChoice(str_variants)]);
+                          possible_variants.push([items, cmp_function, sentence_type]);
                       }
                   });
               }
               else if (n_args === 1 && use_data == false && cmp_function(j)) {
-                  possible_variants.push([[[i, j]], cmp_function, randomChoice(str_variants)]);
+                  possible_variants.push([[[i, j]], cmp_function, sentence_type]);
               }
-              else if (n_args === 1 && use_data== true) {
-
-                if (typeof cmp_function === "function") {
-                    if (cmp_function(j)) {
-                        possible_variants.push([[[i, j]], cmp_function, randomChoice(str_variants)]);
-                    }
-                } else {
-                    let fn = Actor.question[cmp_function]['lambda'];
-                    
-                    
-                    let man = table_wo_left[0].map((x,i) => {return (fn(x,Actor,j)===true)?i:null}).filter(x => x!==null);
-                    if (man.indexOf(j) !== -1) {
-                        possible_variants.push([[[i, j]], cmp_function, randomChoice(str_variants)]);
-                    }
-                }               
-
-
-            }  
+              else if (n_args === 1 && use_data) {
+                  let { line, lambda } = Actor.question[cmp_function];
+                  let line_index = table.findIndex(row => row[0] === line);
+                  // « Red est un homme » est déjà dans le carnet : on ne le donne pas en indice
+                  if (line_index !== i && lambda(table_wo_left[line_index][j], Actor)) {
+                      possible_variants.push([[[i, j]], cmp_function, sentence_type]);
+                  }
+              }
           });
           if (possible_variants.length === 0) {
               continue;
           }
-          let variant = randomChoice(possible_variants);
+          let traits = possible_variants.filter(v => typeof v[1] !== "function");
+          let variant = randomChoice(
+              traits.length > 0 && random.float() < TRAIT_CHANCE ? traits : possible_variants
+          );
           let list_of_ij = variant[0];
           let cmp_function = variant[1];
-          let string_format = variant[2];
-          let list_for_format = [], ins = [], wns = [];
+          let sentence_type = variant[2];
+          let items = [], ins = [], wns = [];
           list_of_ij.forEach(ij => {
               let i = ij[0], j = ij[1];
-              list_for_format.push(table[i][0]);
-              list_for_format.push(table_wo_left[i][j]);
+              items.push({ kind: table[i][0], value: table_wo_left[i][j] });
               ins.push(i);
               wns.push(table_wo_left[i][j]);
           });
-          relations.push([ins, wns, cmp_function, formatPremise(list_for_format, string_format)]);
+          // Un trait qui n'apprend rien à ce stade n'est pas donné en indice.
+          if (typeof cmp_function !== "function" && !updateTrait(ins, wns, cmp_function, ranges)) {
+              continue;
+          }
+          relations.push([ins, wns, cmp_function, sentence(sentence_type, items)]);
           changed = true;
           while (changed) {
-              changed = updateRanges(relations, ranges,table_wo_left);
+              changed = updateRanges(relations, ranges);
           }
       }
       if (!fail) {
-          if (minimal_conditions && is_minimized === false && time_elapsed === false) {
-              continue;
-          }
           break;
       }
   }
   let premises = relations.map(t => t[t.length - 1]);
-  randomShuffle(premises);
   return [solutions, premises,relations];
 }
 
 
 
+
+// Enlève un à un les indices dont la déduction peut se passer. Les traits sont
+// essayés en dernier, pour en garder le plus possible.
+function removeUselessRelations(relations, table_wo_left) {
+    let isTrait = (relation) => typeof relation[2] !== "function";
+    let candidates = randomShuffle(relations).sort((a, b) => isTrait(a) - isTrait(b));
+    let kept = relations;
+    candidates.forEach(candidate => {
+        let without = kept.filter(relation => relation !== candidate);
+        let ranges = generateRange(table_wo_left);
+        while (updateRanges(without, ranges));
+        if (isSolved(ranges).solved) {
+            kept = without;
+        }
+    });
+    return kept;
+}
 
 function isSolved(ranges) {
     let needs_clarification = [];
@@ -425,7 +292,7 @@ function generateRange(table_wo_left) {
     let ranges = [];
     table_wo_left.forEach(item => {
         let rng = [];
-        item.forEach(_ => {
+        item.forEach(() => {
             rng.push(new Set(item));
         });
         ranges.push(rng);
@@ -441,105 +308,96 @@ function generateRules(m_objects, level) {
 
     // Ajout des règles
     let rules_for_relations = [
-        [false, 2, (j1, j2) => j1 === j2, ['{0}:{1} == {2}:{3}', '{2}:{3} == {0}:{1}']],
-        [false, 2, (j1, j2) => j1 === j2, ['{0}:{1} == {2}:{3}', '{2}:{3} == {0}:{1}']],
-        [false, 2, (j1, j2) => j1 === j2 - 1, ['{0}:{1} is on the left of {2}:{3}']],
-        [false, 2, (j1, j2) => j1 === j2 + 1, ['{0}:{1} is on the right of {2}:{3}']],
-        [false, 1, (j1) => j1 === 0, ['{0}:{1} is on the far left']],
-        [false, 1, (j1, last_index = m_objects - 1) => j1 === last_index,['{0}:{1} is on the far right']],
-        [true, 1, "isMan", ['{0}:{1} is a man']],
-        [true, 1, "isWoman", ['{0}:{1} is a Woman']], 
-        [true, 1, "haveTatoo", ['{0}:{1} have a tatoo']], 
-        [true, 1, "haveSize", ['{0}:{1} size is >= 170']], 
-        [true, 1, "haveSize", ['{0}:{1} was see inside']], 
+        [false, 2, (j1, j2) => j1 === j2, 'same'],
+        [false, 2, (j1, j2) => j1 === j2, 'same'],
+        [false, 2, (j1, j2) => j1 === j2 - 1, 'justLeft'],
+        [false, 2, (j1, j2) => j1 === j2 + 1, 'justRight'],
+        [false, 1, (j1) => j1 === 0, 'farLeft'],
+        [false, 1, (j1, last_index = m_objects - 1) => j1 === last_index,'farRight'],
+        [true, 1, "isMan", 'isMan'],
+        [true, 1, "isWoman", 'isWoman'], 
+        [true, 1, "haveTatoo", 'haveTatoo'], 
+        [true, 1, "haveSize", 'haveSize'], 
+        [true, 1, "isInside", 'isInside'], 
     ];
     if (m_objects % 2 !== 0) {
         rules_for_relations.push(...[
-            [false, 1, (j1, mid = center) => j1 === mid, ['{0}:{1} is in the middle']]
+            [false, 1, (j1, mid = center) => j1 === mid, 'middle']
         ]);
     }
     if (level >= 2) {
         rules_for_relations.push(...[
             [false, 3, (j1, j2, j3) => j2 + 1 === j1 && j1 === j3 - 1 || j3 + 1 === j1 && j1 === j2 - 1,
-                ['{0}:{1} is between {2}:{3} and {4}:{5}', '{0}:{1} is between {4}:{5} and {2}:{3}']],
+                'justBetween'],
         ]);
     }
     if (level >= 3) {
         rules_for_relations.push(...[
             [false, 2, (j1, j2) => j1 === j2 - 1 || j1 === j2 + 1,
-                ['{0}:{1} is on the left or right of {2}:{3}']],
+                'nextTo'],
             [false, 1, (j1, last_index = m_objects - 1) => j1 === 0 || j1 === last_index,
-                ['{0}:{1} is on the far left or far right']],
+                'farEnd'],
         ]);
     }
     if (level >= 4) {
         rules_for_relations.push(...[
-            [false, 1, (j1) => (j1 + 1) % 2 !== 0, ['{0}:{1} is in an odd position']],
-            [false, 1, (j1) => (j1 + 1) % 2 === 0, ['{0}:{1} is in an even position']],
+            [false, 1, (j1) => (j1 + 1) % 2 !== 0, 'odd'],
+            [false, 1, (j1) => (j1 + 1) % 2 === 0, 'even'],
         ]);
     }
     if (level >= 5) {
         rules_for_relations.push(...[
-            [false, 2, (j1, j2) => j1 < j2, ['{0}:{1} is somewhere to the left of {2}:{3}']],
-            [false, 2, (j1, j2) => j1 > j2, ['{0}:{1} is somewhere to the right of {2}:{3}']],
+            [false, 2, (j1, j2) => j1 < j2, 'left'],
+            [false, 2, (j1, j2) => j1 > j2, 'right'],
         ]);
     }
     if (level >= 6) {
         rules_for_relations.push(...[
-            [false, 2, (j1, j2) => j1 !== j2, ['{0}:{1} != {2}:{3}', '{2}:{3} != {0}:{1}'], except_flag],
+            [false, 2, (j1, j2) => j1 !== j2, 'different', except_flag],
         ]);
     }
     if (level >= 7) {
         rules_for_relations.push(...[
             [false, 3, (j1, j2, j3) => j2 < j1 && j1 < j3 || j3 < j1 && j1 < j2,
-                ['{0}:{1} is somewhere between {2}:{3} and {4}:{5}',
-                    '{0}:{1} is somewhere between {4}:{5} and {2}:{3}']],
+                'between'],
         ]);
     }
     if (level >= 8) {
         rules_for_relations.push(...[
-            [false, 2, (j1, j2) => j1 >= j2, ['{0}:{1} is not to the left of {2}:{3}']],
-            [false, 2, (j1, j2) => j1 <= j2, ['{0}:{1} is not to the right of {2}:{3}']],
+            [false, 2, (j1, j2) => j1 >= j2, 'notLeft'],
+            [false, 2, (j1, j2) => j1 <= j2, 'notRight'],
         ]);
     }
     if (level >= 9) {
         rules_for_relations.push(...[
             [false, 2, (j1, j2) => j1 % 2 !== j2 % 2,
-                ['{0}:{1} and {2}:{3} have different parity positions',
-                    '{2}:{3} and {0}:{1} have different parity positions'], except_flag],
+                'otherParity', except_flag],
             [false, 2, (j1, j2) => j1 % 2 === j2 % 2,
-                ['{0}:{1} and {2}:{3} have the same parity positions',
-                    '{2}:{3} and {0}:{1} have the same parity positions'], except_flag],
+                'sameParity', except_flag],
         ]);
     }
     if (level >= 10) {
         rules_for_relations.push(...[
             [false, 3, (j1, j2, j3) => (j1 === j2 && j1 !== j3) || (j1 !== j2 && j1 === j3),
-                ['{0}:{1} == {2}:{3} or {0}:{1} == {4}:{5}, but not both',
-                    '{0}:{1} == {4}:{5} or {0}:{1} == {2}:{3}, but not both'], except_flag],
-            [false, 3, (j1, j2, j3) => (j1 === j2 && j2 !== j3) || (j1 !== j2 && j2 === j3),
-                ['{0}:{1} == {2}:{3} or {2}:{3} == {4}:{5}, but not both',
-                    '{2}:{3} == {4}:{5} or {0}:{1} == {2}:{3}, but not both'], except_flag],
+                'oneOf', except_flag],
+            [false, 3, (j1, j2, j3) => (j1 === j2 && j1 !== j3) || (j1 !== j2 && j1 === j3),
+                'oneOf', except_flag],
         ]);
     }
     if (level >= 11) {
         rules_for_relations.push(...[
             [false, 3, (j1, j2, j3) => j1 === j2 || j1 === j3,
-                ['{0}:{1} == {2}:{3} or {0}:{1} == {4}:{5} or both',
-                    '{0}:{1} == {4}:{5} or {0}:{1} == {2}:{3} or both'], except_flag],
-            [false, 3, (j1, j2, j3) => j1 === j2 || j2 === j3,
-                ['{0}:{1} == {2}:{3} or {2}:{3} == {4}:{5} or both',
-                    '{2}:{3} == {4}:{5} or {0}:{1} == {2}:{3} or both'], except_flag],
+                'anyOf', except_flag],
+            [false, 3, (j1, j2, j3) => j1 === j2 || j1 === j3,
+                'anyOf', except_flag],
         ]);
     }
     if (level >= 12) {
         rules_for_relations.push(...[
             [false, 3, (j1, j2, j3) => j1 !== j2 || j1 !== j3,
-                ['{0}:{1} != {2}:{3} or {0}:{1} != {4}:{5} or both',
-                    '{0}:{1} != {4}:{5} or {0}:{1} != {2}:{3} or both'], except_flag],
-            [false, 3, (j1, j2, j3) => j1 !== j2 || j2 !== j3,
-                ['{0}:{1} != {2}:{3} or {2}:{3} != {4}:{5} or both',
-                    '{2}:{3} != {4}:{5} or {0}:{1} != {2}:{3} or both'], except_flag],
+                'notBoth', except_flag],
+            [false, 3, (j1, j2, j3) => j1 !== j2 || j1 !== j3,
+                'notBoth', except_flag],
         ]);
     }
     if (level >= 13) {
@@ -583,42 +441,9 @@ function setIntersection(setA, setB) {
   return _intersection;
 }
 
-function formatPremise(list_for_format, string_format) {
-  string_format = betterFormatPremise(list_for_format, string_format)
-  let i = 0;
-  while (true) {
-      let substr = '{' + i + '}';
-      let index = string_format.indexOf(substr);
-      if (index >= 0) {
-          string_format = string_format.replace(substr, list_for_format[i]);
-      }
-      else {
-          if (++i >= list_for_format.length) {
-              break;
-          }
-      }
-  }
-  return string_format;
-}
-
-function betterFormatPremise(list_for_format, string_format) {
- 
-    return string_format;
-}
-
-
-
-
-
-
-
-function updateRange(wns, rns, cmp,table) {
-    if (typeof cmp !== "function") {
-        cmp = (x) => {
-            return true;//man.indexOf(x) !== -1;
-        }
-   }
-   
+// Règles de base de la grille : une valeur déjà placée est barrée ailleurs sur sa
+// ligne, et une valeur qui n'a plus qu'une case possible y est placée.
+function eliminate(rns) {
   let changed = false;
 
   rns.forEach(rn => {
@@ -655,6 +480,39 @@ function updateRange(wns, rns, cmp,table) {
           }
       }
   });
+  return changed;
+}
+
+// « La personne qui avait la hache est une femme » :
+//  - la hache ne peut pas être chez un suspect qui ne peut plus être une femme ;
+//  - une fois la hache placée, ce suspect ne peut plus être un homme.
+function updateTrait(ins, wns, trait, ranges) {
+  let { line, lambda } = Actor.question[trait];
+  let word_row = ranges[ins[0]];
+  let trait_row = ranges[chosenKinds.indexOf(line)];
+  let word = wns[0];
+  let changed = eliminate([word_row, trait_row]);
+
+  word_row.forEach((words, col) => {
+      if (words.has(word) && ![...trait_row[col]].some(x => lambda(x, Actor))) {
+          word_row[col] = setDifference(words, [word]);
+          changed = true;
+      }
+  });
+  let cols = word_row.map((_, col) => col).filter(col => word_row[col].has(word));
+  if (cols.length === 1) {
+      let possible = trait_row[cols[0]];
+      let kept = new Set([...possible].filter(x => lambda(x, Actor)));
+      if (kept.size !== possible.size) {
+          trait_row[cols[0]] = kept;
+          changed = true;
+      }
+  }
+  return changed;
+}
+
+function updateRange(wns, rns, cmp) {
+  let changed = eliminate(rns);
   let new_rns = [];
   for (let i = 0, n = wns.length; i < n; ++i) {
       let wn = wns[i];
@@ -719,100 +577,28 @@ function updateRange(wns, rns, cmp,table) {
 
 
 
-function updateRanges(relations, ranges,table) {
+function updateRanges(relations, ranges) {
   let changed = false;
   relations.forEach(relation => {
       let [ins, wns, callable_object, _] = relation;
+      if (typeof callable_object !== "function") {
+          changed |= updateTrait(ins, wns, callable_object, ranges);
+          return;
+      }
       changed |= updateRange(
           wns,
           ins.map(i => ranges[i]),
-          callable_object,
-          table
+          callable_object
         );
   });
   return changed;
 }
 
-let kinds_dict2 = {
-  "Nationality": [
-      "american", "argentine", "australian", "brazilian", "british",
-      "canadian", "chinese", "colombian", "dutch", "egyptian",
-      "french", "german", "indian", "indonesian", "italian",
-      "japanese", "malaysian", "mexican", "nigerian", "pakistani",
-      "polish", "russian", "spanish", "thai", "turkish",
-  ],
-  "Food": [
-      "apple", "apricot", "artichoke", "asparagus", "avocado",
-      "banana", "blueberry", "broccoli", "cabbage", "carrot",
-      "cauliflower", "cherry", "corn", "cranberry", "cucumber",
-      "eggplant", "garlic", "grapefruit", "grapes", "kale",
-      "kiwi", "lemon", "lettuce", "lime", "mango",
-      "nectarine", "onion", "orange", "papaya", "peach",
-      "pear", "peas", "pepper", "pineapple", "plum",
-      "pomegranate", "potato", "pumpkin", "radish", "raspberry",
-      "spinach", "strawberry", "tomato", "watermelon", "zucchini",
-  ],
-  "Pet": [
-      "bird", "cat", "chinchilla", "dog", "ferret",
-      "fish", "frog", "goat", "goldfish", "guinea-pig",
-      "hamster", "hedgehog", "horse", "lizard", "mouse",
-      "pony", "rabbit", "rat", "snake", "turtle",
-  ],
-  "Job": [
-      "accountant", "analyst", "architect", "bartender", "chef",
-      "coach", "dancer", "designer", "doctor", "dressmaker",
-      "electrician", "engineer", "entrepreneur", "firefighter", "fisherman",
-      "freelancer", "journalist", "lawyer", "librarian", "manager",
-      "mechanic", "musician", "nurse", "paramedic", "photographer",
-      "pilot", "police-officer", "project-manager", "scientist", "security-guard",
-      "social-worker", "software-developer", "teacher", "videographer", "writer",
-  ],
-  "Beverage": [
-      "7up", "almond-milk", "coffee", "cola", "fanta",
-      "hot-chocolate", "iced-tea", "juice", "lemonade", "milk",
-      "mirinda", "soy-milk", "sprite", "tea", "water",
-  ],
-  "Transport": [
-      "airplane", "bike", "boat", "bus", "car",
-      "helicopter", "jet-ski", "motorbike", "quad-bike", "roller",
-      "scooter", "ship", "skateboard", "snowmobile",
-      "subway", "taxi", "train", "tram", "trike", "van",
-  ],
-  "Music-Genre": [
-      "ambient", "blues", "classical", "country", "d&b",
-      "disco", "dubstep", "electronic", "folk", "funk",
-      "gospel", "hip-hop", "house", "indie", "jazz",
-      "metal", "pop", "punk", "r&b", "reggae",
-      "rock", "salsa", "soul", "techno", "trance",
-  ],
-  "Movie-Genre": [
-      "action", "adventure", "animation", "comedy", "crime",
-      "disaster", "documentary", "drama", "epic", "family",
-      "fantasy", "horror", "martial-arts", "musical", "mystery",
-      "romance", "satire", "scientific", "sports", "spy",
-      "superhero", "thriller", "time-travel", "western", "zombie",
-  ],
-  "Sport": [
-      "badminton", "baseball", "basketball", "biathlon", "climbing",
-      "cricket", "cycling", "golf", "handball", "ice-hockey",
-      "lacrosse", "parkour", "rowing", "rugby", "sailing",
-      "skateboarding", "skiing", "snowboarding", "soccer", "surfing",
-      "swimming", "tennis", "volleyball", "water-polo", "weightlifting",
-  ],
-  "Hobby": [
-      "baking", "board-games", "camping", "card-games", "chess",
-      "collecting", "cooking", "dancing", "drawing", "filmmaking",
-      "fishing", "gardening", "hiking", "magic-tricks", "photography",
-      "puzzles", "reading", "rock-climbing", "singing", "skydiving",
-      "sudoku", "traveling", "video-games", "woodworking", "writing",
-  ]
-};
-
 const Actor = {
     question: {
         isMan: {
             line: "Name", 
-            lambda: (x,data,index) => (data['people'][x]['sex'] === "man") 
+            lambda: (x,data) => (data['people'][x]['sex'] === "man") 
         },
         isWoman: {
             line: "Name",
@@ -829,6 +615,10 @@ const Actor = {
         haveSize: {
             line: "Name",
             lambda: (x,data) => (data['people'][x]['size'] >= 170) 
+        },
+        isInside: {
+            line: "Room",
+            lambda: (x,data) => (data['room'][x]['inside'] === true)
         },
     }, 
     people:{
@@ -889,6 +679,9 @@ const Actor = {
       pool: {
         inside: false
       },
+      "home-cinema": {
+        inside: true
+      },
       "billard room": {
         inside: true
       },
@@ -921,40 +714,6 @@ let kinds_dict = {
       "robbing", "money", "love", "hate", "blackmail"
   ],
 };
-let Scenario = [
-  "boat",
-  "train",
-  "crime",
-  "escape",
-  "desert island",
-];
-let gang = [
-
-];
-
-
-let culprit = [
-  [
-      "tatoo",
-      "size",
-      "scar",
-      "weigth",
-      "man",
-      "beard",
-      "hat",
-      "sex",
-      "color_of_hair",
-      "eye-color",
-      "age",
-  ]
-];
-
-let lugage = [
-  "knife",
-  "mirror",
-
-]
-
 let kinds = Array.from(Object.keys(kinds_dict));
 let chosenKinds = kinds.slice(0, 4);
 
@@ -971,179 +730,138 @@ chosenKinds.forEach(kind => {
 
 
 
-const Dropdown = function({options, onChange, x, y}) {
+const Dropdown = function({kind, options, value, onChange}) {
   return(
-    <select onChange={(e) => onChange(e,x,y)}>
-    <option></option>
-    {options.map((option, index) => {
-        return (
-            <option key={index}>
-                {option}
-            </option>
-        );
-    })}
+    <select aria-label={kindLabel(kind)} value={value} onChange={(e) => onChange(e.target.value)}>
+    <option value="">{kindLabel(kind)}…</option>
+    {options.map((option) => (
+        <option key={option} value={option}>
+            {label(kind, option)}
+        </option>
+    ))}
   </select>
   )
 }
 
 
 
-const Column = function({data, index, onChange}) {
-  let listOption = [];
-
-  let values = data[0];
-   
-  values.forEach((type) => {
-    let options = [];
-    type.map((x) => options.push(x))
-    listOption.push(options)
-  });
-
-  let out = values.map((x,i) => <li><Dropdown options={listOption[i]} x={index} y = {i} onChange={onChange}/></li>);
-
+const Column = function({options, grid, index, onChange}) {
   return(
     <div className="column">
-      <span className = "title">{"Culprit #"+ index } </span>
+      <span className = "title">{"Suspect n°" + (index + 1)}</span>
       <ul>
-      {out}
+      {chosenKinds.map((kind, y) => (
+        <li key={kind}>
+          <Dropdown kind={kind} options={options[y]} value={grid[y][index]}
+            onChange={(value) => onChange(value, index, y)}/>
+        </li>
+      ))}
       </ul>
     </div>
 
   )
 
 }
+
 const ShowIndiceLine = function ({valide, text}) {
     let classToAdd = ""
     if (valide !== null) {
         classToAdd = (valide) ? "strip":"red";
-
-
     }
     return(
-    <div>
-    <span className ={classToAdd} >{text}</span>
-  </div>
+    <li className={classToAdd}>{text}</li>
     );
-        
 }
 
-const ShowDescription = ({name, index, sex, haveTatoo, size}) => {
+const ShowDescription = ({name, sex, haveTatoo, size}) => {
     return(
-        <li>name : {name} sex: {sex} haveTatoo: {(haveTatoo&&"yes")} size: {size} </li>
+        <li>
+          {label("Name", name)} : {sex === "man" ? "homme" : "femme"}, {size} cm, {haveTatoo ? "avec" : "sans"} tatouage
+        </li>
     )
 
 }
 
 const ShowPeople = () => {
-    
-    let list = [];
-    
-    for (const person in Actor.people) {
-        list.push({name: person, sex:Actor["people"][person].sex, haveTatoo: Actor["people"][person].tatoo, size: Actor["people"][person].size});
-    }
-    let show = list.map((x) => <ShowDescription name={x.name} sex={x.sex} haveTatoo={x.haveTatoo} size={x.size}/>)
+    let outside = Object.keys(Actor.room).filter((x) => !Actor.room[x].inside);
     return(
     <div>
-        <h1>NoteBook</h1>
+        <h2>Carnet</h2>
 
-        <ul>
-            {show}
-
+        <ul className="notes">
+            {Object.entries(Actor.people).map(([name, x]) => (
+              <ShowDescription key={name} name={name} sex={x.sex} haveTatoo={x.tatoo} size={x.size}/>
+            ))}
+            <li>Lieux à l&apos;extérieur : {outside.map((x) => label("Room", x)).join(", ")}</li>
         </ul>
 
     </div>
     );
 }
 
-const ShowIndice = function({grid,data})  {
-    let validation = data[2].map((x,i) => {
-        let [_, values, func, _1] = x;
-        let translate = values.map(
-          (value) => {
-            for(let y = 0; y < grid.length; y++) {
-              for(let x = 0; x < grid[0].length; x++) {
-                if (grid[y][x] === value) {
-                  return x;
-                }
-              }
+// true : indice respecté, false : contredit, null : pas encore vérifiable
+function checkRelation([, values, func], grid) {
+    let columns = values.map((value) => {
+        for (const row of grid) {
+            let x = row.indexOf(value);
+            if (x !== -1) {
+                return x;
             }
-            return -1
-          }
-        );
-  
-        let complete = translate.filter((x) => (x !== -1));
-  
-        if (complete.length == values.length) {
-           if(typeof func == "function" ) { 
-           return func(...translate)
-           } else {
-            let fn = Actor.question[func].lambda; 
-        
-            if (grid[0][translate[0]] !== -1) {
-            let name = grid[0][translate[0]];            
-                return fn(name,Actor);;
-            }
-           
-        
         }
-        }
+        return -1;
+    });
+    if (columns.includes(-1)) {
         return null;
-        
-      });
-      let text = data[1].map((x,i) => (<ShowIndiceLine text= {x} valide={validation[i]}/>));
+    }
+    if (typeof func === "function") {
+        return func(...columns);
+    }
+    let { line, lambda } = Actor.question[func];
+    let value = grid[chosenKinds.indexOf(line)][columns[0]];
+    return value === "" ? null : lambda(value, Actor);
+}
 
-      
-
+const ShowIndice = function({grid, premises, relations})  {
     return(
-        <div >
-            {text}
+        <div>
+            <h2>Indices</h2>
+            <ul className="notes">
+            {premises.map((text, i) => (
+              <ShowIndiceLine key={i} text={text} valide={checkRelation(relations[i], grid)}/>
+            ))}
+            </ul>
         </div>
-    
       )
 }
 
 export default function App() {
+  const [[solutions, premises, relations]] = useState(() => generateRiddle(table, 12));
+  // grid[catégorie][suspect], "" tant que rien n'est choisi
+  const [grid, setGrid] = useState(() => table.map((row) => row.slice(1).map(() => "")));
 
-     
-  const [data, setData] = useState(generateRiddle(table, 12, false));
-  const [refresh, setRefresh] = useState(true);
-  const [grid, setGrid] = useState(
-    [
-        [-1, -1, -1 , -1],
-        [-1, -1, -1 , -1],
-        [-1, -1, -1 , -1],
-        [-1, -1, -1 , -1],
-    ]
-  );
-  const onOptionChangeHandler = (event, x,y) => {
-    grid[y][x] = event.target.value;
-    setGrid(grid);
-    setRefresh(!refresh)
-
+  const onChange = (value, x, y) => {
+    setGrid(grid.map((row, i) => (i === y ? row.map((old, j) => (j === x ? value : old)) : row)));
   };
 
-
-  let nbCulprits = data[0][0].length;
-  let out = [];
-  for (let i= 0; i < nbCulprits; i++) {
-    out.push(<Column data={data[0]} index= {i} onChange={onOptionChangeHandler}/>);
-  }
-  
-
+  // Triées par ordre alphabétique : dans l'ordre d'origine, elles donneraient la solution.
+  let options = solutions[0].map((row, y) => (
+    row.map((set) => [...set][0])
+      .sort((a, b) => label(chosenKinds[y], a).localeCompare(label(chosenKinds[y], b)))
+  ));
 
   return (
     <>
       <div className="card">
 
         <div className='container'>
-            {out}
+            {grid[0].map((_, i) => (
+              <Column key={i} options={options} grid={grid} index={i} onChange={onChange}/>
+            ))}
         </div>
-        <ShowIndice grid={grid} data={data}/>
-        <ShowPeople data={data}/>
+        <ShowIndice grid={grid} premises={premises} relations={relations}/>
+        <ShowPeople/>
 
       </div>
     </>
   )
 }
-
-
