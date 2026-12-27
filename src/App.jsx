@@ -31,6 +31,9 @@ function setDifference(setA, setB) {
   return _difference;
 }
 
+// Nombre de suspects : au plus 5, car il n'y a que 5 mobiles dans kinds_dict.
+const SUSPECTS = 5;
+
 // Chance d'essayer d'abord un trait (homme/femme, tatouage, chapeau, taille, intérieur)
 // comme prochain indice ; plus c'est haut, plus il y en a dans l'énigme.
 const TRAIT_CHANCE = 0.4;
@@ -108,6 +111,7 @@ const DIFFERENT = (j1, j2) => j1 !== j2;
 // Le coupable ment, les autres disent la vérité.
 function generateTestimonies(table, culprit) {
     let rows = Object.fromEntries(chosenKinds.map((kind, i) => [kind, table[i]]));
+    let columns = rows.Name.map((_, col) => col);
     let testimonies = [];
     rows.Name.forEach((name, speaker) => {
         let text, items;
@@ -115,9 +119,9 @@ function generateTestimonies(table, culprit) {
             let seen_kind = randomChoice(["Room", "Weapon"]);
             let who_kind = randomChoice(["Name", "Weapon", "Motivation"].filter(kind => kind !== seen_kind));
             // On ne témoigne pas sur soi-même.
-            let who_col = randomChoice([0, 1, 2, 3].filter(col => col !== speaker));
+            let who_col = randomChoice(columns.filter(col => col !== speaker));
             let seen_col = speaker === culprit
-                ? randomChoice([0, 1, 2, 3].filter(col => col !== who_col))
+                ? randomChoice(columns.filter(col => col !== who_col))
                 : who_col;
             items = [
                 { kind: who_kind, value: rows[who_kind][who_col] },
@@ -153,7 +157,7 @@ function deduce(relations, table) {
 }
 
 // On suppose tour à tour que chaque suspect ment : la bonne hypothèse doit donner
-// toute la grille, les trois autres doivent mener à une contradiction.
+// toute la grille, les autres doivent mener à une contradiction.
 function isSolvable(relations, testimonies, culpritName, table) {
     return testimonies.every(({ name }) => {
         let spoken = testimonies.map(t => testimonyRelation(t, t.name === name));
@@ -500,7 +504,7 @@ let chosenKinds = kinds.slice(0, 4);
 // Tire une nouvelle énigme : table[catégorie][suspect] est la solution.
 function newRiddle() {
   let byLabel = (kind) => (a, b) => label(kind, a).localeCompare(label(kind, b));
-  let table = chosenKinds.map((kind) => randomShuffle(kinds_dict[kind]).slice(0, 4));
+  let table = chosenKinds.map((kind) => randomShuffle(kinds_dict[kind]).slice(0, SUSPECTS));
   let name_row = chosenKinds.indexOf("Name");
   table[name_row].sort(byLabel("Name"));
   let names = table[name_row];
@@ -589,7 +593,7 @@ function isWon({ relations, testimonies }, grid, accused) {
 const Testimonies = ({testimonies, grid, accused, onAccuse}) => (
   <section className="panel">
     <h2>Témoignages</h2>
-    <p className="hint">Le coupable ment, les trois autres disent la vérité. Qui accuses-tu&nbsp;?</p>
+    <p className="hint">Le coupable ment, les autres disent la vérité. Qui accuses-tu&nbsp;?</p>
     <ul className="clues">
       {testimonies.map((t) => (
         <li key={t.name} className={"testimony " + clueClass(checkTestimony(t, accused, grid))}>
