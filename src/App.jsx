@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './App.css'
 import random  from 'random';
-import { kindLabel, label, sentence } from './phrases.js'
+import { confession, kindLabel, label, sentence, testimony } from './phrases.js'
 
 
 // https://www.shadertoy.com/view/4t3SWN
@@ -33,225 +33,144 @@ function setDifference(setA, setB) {
 
 // Chance d'essayer d'abord un trait (homme/femme, tatouage, chapeau, taille, intérieur)
 // comme prochain indice ; plus c'est haut, plus il y en a dans l'énigme.
-const TRAIT_CHANCE = 0.85;
+const TRAIT_CHANCE = 0.4;
 
-function generateRiddle(
-  table,
-  level,
-  tries = 10) {
-  if (level < 1 || level > 20) {
-      return null;
-  }
-  let table_wo_left = table.map(row => row.slice(1, row.length));
+// Les types d'indices. test reçoit les colonnes (les suspects) des valeurs citées :
+// a === b veut dire « c'est la même personne ».
+const RULES = [
+    { type: "same", size: 2, test: (a, b) => a === b },
+    { type: "different", size: 2, test: (a, b) => a !== b },
+    { type: "oneOf", size: 3, test: (a, b, c) => (a === b) !== (a === c) },
+    { type: "anyOf", size: 3, test: (a, b, c) => a === b || a === c },
+    { type: "notBoth", size: 3, test: (a, b, c) => a !== b || a !== c },
+];
 
-  // nbsOfAttributes (fixed)
-  let n_attributes = table_wo_left.length;
-  let m_objects = table_wo_left[0].length;
-
-  let changed = true;
-  if (level >= 19 && m_objects === 2) {
-      return null;
-  }
-
-  else if (m_objects <= 1 || n_attributes <= 0 || tries <= 0) {
-      return null;
-  }
-  // si impair get the center
-  let rules_for_relations = generateRules(m_objects, level);
-
-  
-  let min_solutions = [];
-  let min_relations = null;
-  let relations = [];
-  let solutions = [];
-
-  // boucle 
-  while (true) {
-      // On transforme tout en set ?
-      let ranges = generateRange(table_wo_left);
-      
-      relations = [];
-      solutions = [];
-      let fail = false;
-      while (fail === false) {
-          let { solved, no_solutions, needs_clarification } = isSolved(ranges);
-
-          solutions = [ranges];
-          // on essaye d'avoir un solution 
-          if (solved || min_relations != null && relations.length >= min_relations.length) {
-              tries -= 1;
-              if (min_relations == null || relations.length < min_relations.length) {
-                  min_relations = relations;
-                  min_solutions = solutions;
-              }
-              if (tries > 0) {
-                  fail = true;
-                  continue;
-              }
-          }
-          // on a tous essayé
-          if (tries <= 0) {
-              relations = removeUselessRelations(min_relations, table_wo_left);
-              solutions = min_solutions;
-              break;
-          }
-          if (no_solutions || needs_clarification.length === 0) {
-              fail = true;
-              continue;
-          }
-          let itemIndex = randomInt(0, needs_clarification.length - 1);
-          let item = needs_clarification.pop(itemIndex);
-          let i = item[0], j = item[1];
-          let next2_i = null, next2_j = null;
-          if (level >= 2 && needs_clarification.length > 0) {
-              let next2_item = randomChoice(needs_clarification);
-              next2_i = next2_item[0];
-              next2_j = next2_item[1];
-          }
-          let neighbours = [];
-          let right_neighbours = [];
-          for (let dj = -1; dj <= 1; ++dj) {
-              if (j + dj < 0 || j + dj >= m_objects) {
-                  continue;
-              }
-              for (let new_i = 0; new_i < n_attributes; ++new_i) {
-                  if (new_i === i && dj === 0) {
-                      continue;
-                  }
-                  let new_item = [new_i, j + dj];
-                  neighbours.push(new_item);
-                  if (level >= 2 && dj === 1) {
-                      right_neighbours.push(new_item);
-                  }
-              }
-          }
-          if (neighbours.length === 0) {
-              continue;
-          }
-          let next_item = randomChoice(neighbours);
-          let next_i = next_item[0];
-          let next_j = next_item[1];
-          if (level >= 2 && next2_i == null && right_neighbours.length > 0) {
-              let next2_item = randomChoice(right_neighbours);
-              next2_i = next2_item[0];
-              next2_j = next2_item[1];
-          }
-          let permutations3 = next2_i != null ? [
-              [[i, j], [next_i, next_j], [next2_i, next2_j]], [[i, j], [next2_i, next2_j], [next_i, next_j]],
-              [[next_i, next_j], [i, j], [next2_i, next2_j]], [[next_i, next_j], [next2_i, next2_j], [i, j]],
-              [[next2_i, next2_j], [i, j], [next_i, next_j]], [[next2_i, next2_j], [next_i, next_j], [i, j]]
-          ] : [];
-          let permutations2 = next2_i != null ? [
-              [[i, j], [next_i, next_j]], [[next_i, next_j], [next2_i, next2_j]], [[i, j], [next2_i, next2_j]],
-              [[next_i, next_j], [i, j]], [[next2_i, next2_j], [next_i, next_j]], [[next2_i, next2_j], [i, j]],
-          ] : [
-              [[i, j], [next_i, next_j]], [[next_i, next_j], [i, j]]
-          ];
-          let possible_variants = [];
-          
-          rules_for_relations.forEach(arg => {
-              let use_data = arg[0];
-              let n_args = arg[1];
-              let cmp_function = arg[2];
-              let sentence_type = arg[3];
-              let except_flag = arg.length >= 4 ? arg[4] : null;
-              if (n_args === 3) {
-                  permutations3.forEach(items => {
-                      let ti = items[0][0];
-                      let tj = items[0][1];
-                      let t_next_i = items[1][0];
-                      let t_next_j = items[1][1];
-                      let t_next2_i = items[2][0];
-                      let t_next2_j = items[2][1];
-                      if (except_flag === true &&
-                          (ti === t_next_i ||
-                              ti === t_next2_i ||
-                              t_next_i === t_next2_i)) {
-                          return;
-                      }
-                      if (cmp_function(tj, t_next_j, t_next2_j)) {
-                          possible_variants.push([items, cmp_function, sentence_type]);
-                      }
-                  });
-              }
-              else if (n_args === 2) {
-                  permutations2.forEach(items => {
-                      let ti = items[0][0];
-                      let tj = items[0][1];
-                      let t_next_i = items[1][0];
-                      let t_next_j = items[1][1];
-                      if (except_flag === true && ti === t_next_i) {
-                          return;
-                      }
-                      if (ti === t_next_i && tj === t_next_j) {
-                          return;
-                      }
-                      if (cmp_function(tj, t_next_j)) {
-                          possible_variants.push([items, cmp_function, sentence_type]);
-                      }
-                  });
-              }
-              else if (n_args === 1 && use_data == false && cmp_function(j)) {
-                  possible_variants.push([[[i, j]], cmp_function, sentence_type]);
-              }
-              else if (n_args === 1 && use_data) {
-                  let { line, lambda } = Actor.question[cmp_function];
-                  let line_index = table.findIndex(row => row[0] === line);
-                  // « Red est un homme » est déjà dans le carnet : on ne le donne pas en indice
-                  if (line_index !== i && lambda(table_wo_left[line_index][j], Actor)) {
-                      possible_variants.push([[[i, j]], cmp_function, sentence_type]);
-                  }
-              }
-          });
-          if (possible_variants.length === 0) {
-              continue;
-          }
-          let traits = possible_variants.filter(v => typeof v[1] !== "function");
-          let variant = randomChoice(
-              traits.length > 0 && random.float() < TRAIT_CHANCE ? traits : possible_variants
-          );
-          let list_of_ij = variant[0];
-          let cmp_function = variant[1];
-          let sentence_type = variant[2];
-          let items = [], ins = [], wns = [];
-          list_of_ij.forEach(ij => {
-              let i = ij[0], j = ij[1];
-              items.push({ kind: table[i][0], value: table_wo_left[i][j] });
-              ins.push(i);
-              wns.push(table_wo_left[i][j]);
-          });
-          // Un trait qui n'apprend rien à ce stade n'est pas donné en indice.
-          if (typeof cmp_function !== "function" && !updateTrait(ins, wns, cmp_function, ranges)) {
-              continue;
-          }
-          relations.push([ins, wns, cmp_function, sentence(sentence_type, items)]);
-          changed = true;
-          while (changed) {
-              changed = updateRanges(relations, ranges);
-          }
-      }
-      if (!fail) {
-          break;
-      }
-  }
-  let premises = relations.map(t => t[t.length - 1]);
-  return [solutions, premises,relations];
+// Un indice : [lignes, valeurs, test ou nom du trait, phrase]
+function makeRelation(cells, test, type, table) {
+    let items = cells.map(([i, j]) => ({ kind: chosenKinds[i], value: table[i][j] }));
+    return [cells.map(([i]) => i), items.map(x => x.value), test, sentence(type, items)];
 }
 
+// Un trait vrai de la personne en [i, j]. « Red est un homme » est déjà sur sa fiche.
+function randomTrait([i, j], table) {
+    let traits = Object.keys(Actor.question).filter(trait => {
+        let { line, lambda } = Actor.question[trait];
+        return line !== chosenKinds[i] && lambda(table[chosenKinds.indexOf(line)][j], Actor);
+    });
+    let trait = traits.length > 0 ? randomChoice(traits) : null;
+    return trait ? makeRelation([[i, j]], trait, trait, table) : null;
+}
 
+// Un fait vrai qui cite la case [i, j] et d'autres catégories, dans le désordre.
+function randomFact([i, j], table) {
+    let rule = randomChoice(RULES);
+    let others = randomShuffle(chosenKinds.map((_, row) => row).filter(row => row !== i))
+        .slice(0, rule.size - 1)
+        .map(row => [row, randomInt(0, table[row].length - 1)]);
+    let cells = randomShuffle([[i, j], ...others]);
+    return rule.test(...cells.map(([, col]) => col)) ? makeRelation(cells, rule.test, rule.type, table) : null;
+}
 
+// table[catégorie][suspect] est la solution. On ajoute des faits vrais, un par un,
+// jusqu'à ce que la déduction remplisse la grille. Le meilleur de plusieurs essais est gardé.
+function generateClues(table, tries = 10) {
+    let best = null;
+    for (let i = 0; i < tries; ++i) {
+        let relations = [];
+        let ranges = generateRange(table);
+        let state = isSolved(ranges);
+        while (!state.solved) {
+            let cell = randomChoice(state.needs_clarification);
+            let relation = random.float() < TRAIT_CHANCE ? randomTrait(cell, table) : randomFact(cell, table);
+            if (relation === null || relations.some(old => old[3] === relation[3])) {
+                continue;
+            }
+            let changed = updateRanges([relation], ranges);
+            // Un trait qui n'apprend rien à ce stade n'est pas donné en indice.
+            if (typeof relation[2] !== "function" && !changed) {
+                continue;
+            }
+            relations.push(relation);
+            while (updateRanges(relations, ranges));
+            state = isSolved(ranges);
+        }
+        if (best === null || relations.length < best.length) {
+            best = relations;
+        }
+    }
+    return best;
+}
+
+const SAME = (j1, j2) => j1 === j2;
+const DIFFERENT = (j1, j2) => j1 !== j2;
+
+// Chaque suspect dit avoir vu quelqu'un quelque part, ou avec une arme.
+// Le coupable ment, les autres disent la vérité.
+function generateTestimonies(table, culprit) {
+    let rows = Object.fromEntries(chosenKinds.map((kind, i) => [kind, table[i]]));
+    let testimonies = [];
+    rows.Name.forEach((name, speaker) => {
+        let text, items;
+        do {
+            let seen_kind = randomChoice(["Room", "Weapon"]);
+            let who_kind = randomChoice(["Name", "Weapon", "Motivation"].filter(kind => kind !== seen_kind));
+            // On ne témoigne pas sur soi-même.
+            let who_col = randomChoice([0, 1, 2, 3].filter(col => col !== speaker));
+            let seen_col = speaker === culprit
+                ? randomChoice([0, 1, 2, 3].filter(col => col !== who_col))
+                : who_col;
+            items = [
+                { kind: who_kind, value: rows[who_kind][who_col] },
+                { kind: seen_kind, value: rows[seen_kind][seen_col] },
+            ];
+            text = testimony(...items);
+        } while (testimonies.some(t => t.text === text));
+        testimonies.push({ name, items, text });
+    });
+    return testimonies;
+}
+
+// Un témoignage vu comme un indice : « même personne », ou l'inverse s'il est faux.
+function testimonyRelation({ items }, isLie) {
+    return [
+        items.map(x => chosenKinds.indexOf(x.kind)),
+        items.map(x => x.value),
+        isLie ? DIFFERENT : SAME,
+    ];
+}
+
+// Déduit tout ce qu'on peut des indices : "solved", "contradiction" ou "stuck".
+function deduce(relations, table) {
+    let ranges = generateRange(table);
+    while (updateRanges(relations, ranges));
+    let { solved, no_solutions } = isSolved(ranges);
+    let impossible = no_solutions || ranges.some((row, i) => {
+        let placed = row.filter(set => set.size === 1).map(set => [...set][0]);
+        return new Set(placed).size !== placed.length
+            || table[i].some(value => !row.some(set => set.has(value)));
+    });
+    return impossible ? "contradiction" : solved ? "solved" : "stuck";
+}
+
+// On suppose tour à tour que chaque suspect ment : la bonne hypothèse doit donner
+// toute la grille, les trois autres doivent mener à une contradiction.
+function isSolvable(relations, testimonies, culpritName, table) {
+    return testimonies.every(({ name }) => {
+        let spoken = testimonies.map(t => testimonyRelation(t, t.name === name));
+        let expected = name === culpritName ? "solved" : "contradiction";
+        return deduce([...spoken, ...relations], table) === expected;
+    });
+}
 
 // Enlève un à un les indices dont la déduction peut se passer. Les traits sont
 // essayés en dernier, pour en garder le plus possible.
-function removeUselessRelations(relations, table_wo_left) {
+function removeUselessRelations(relations, testimonies, culpritName, table) {
     let isTrait = (relation) => typeof relation[2] !== "function";
     let candidates = randomShuffle(relations).sort((a, b) => isTrait(a) - isTrait(b));
     let kept = relations;
     candidates.forEach(candidate => {
         let without = kept.filter(relation => relation !== candidate);
-        let ranges = generateRange(table_wo_left);
-        while (updateRanges(without, ranges));
-        if (isSolved(ranges).solved) {
+        if (isSolvable(without, testimonies, culpritName, table)) {
             kept = without;
         }
     });
@@ -288,149 +207,9 @@ function isSolved(ranges) {
     return { solved, no_solutions, needs_clarification };
 }
 
-function generateRange(table_wo_left) {
-    let ranges = [];
-    table_wo_left.forEach(item => {
-        let rng = [];
-        item.forEach(() => {
-            rng.push(new Set(item));
-        });
-        ranges.push(rng);
-    });
-    return ranges;
-}
-
-function generateRules(m_objects, level) {
-    let center = Math.floor(m_objects / 2);
-    // except (pourquoi ..)
-    let except_flag = true;
-
-
-    // Ajout des règles
-    let rules_for_relations = [
-        [false, 2, (j1, j2) => j1 === j2, 'same'],
-        [false, 2, (j1, j2) => j1 === j2, 'same'],
-        [false, 2, (j1, j2) => j1 === j2 - 1, 'justLeft'],
-        [false, 2, (j1, j2) => j1 === j2 + 1, 'justRight'],
-        [false, 1, (j1) => j1 === 0, 'farLeft'],
-        [false, 1, (j1, last_index = m_objects - 1) => j1 === last_index,'farRight'],
-        [true, 1, "isMan", 'isMan'],
-        [true, 1, "isWoman", 'isWoman'], 
-        [true, 1, "haveTatoo", 'haveTatoo'], 
-        [true, 1, "haveHat", 'haveHat'],
-        [true, 1, "haveSize", 'haveSize'],
-        [true, 1, "isSmall", 'isSmall'],
-        [true, 1, "isInside", 'isInside'], 
-    ];
-    if (m_objects % 2 !== 0) {
-        rules_for_relations.push(...[
-            [false, 1, (j1, mid = center) => j1 === mid, 'middle']
-        ]);
-    }
-    if (level >= 2) {
-        rules_for_relations.push(...[
-            [false, 3, (j1, j2, j3) => j2 + 1 === j1 && j1 === j3 - 1 || j3 + 1 === j1 && j1 === j2 - 1,
-                'justBetween'],
-        ]);
-    }
-    if (level >= 3) {
-        rules_for_relations.push(...[
-            [false, 2, (j1, j2) => j1 === j2 - 1 || j1 === j2 + 1,
-                'nextTo'],
-            [false, 1, (j1, last_index = m_objects - 1) => j1 === 0 || j1 === last_index,
-                'farEnd'],
-        ]);
-    }
-    if (level >= 4) {
-        rules_for_relations.push(...[
-            [false, 1, (j1) => (j1 + 1) % 2 !== 0, 'odd'],
-            [false, 1, (j1) => (j1 + 1) % 2 === 0, 'even'],
-        ]);
-    }
-    if (level >= 5) {
-        rules_for_relations.push(...[
-            [false, 2, (j1, j2) => j1 < j2, 'left'],
-            [false, 2, (j1, j2) => j1 > j2, 'right'],
-        ]);
-    }
-    if (level >= 6) {
-        rules_for_relations.push(...[
-            [false, 2, (j1, j2) => j1 !== j2, 'different', except_flag],
-        ]);
-    }
-    if (level >= 7) {
-        rules_for_relations.push(...[
-            [false, 3, (j1, j2, j3) => j2 < j1 && j1 < j3 || j3 < j1 && j1 < j2,
-                'between'],
-        ]);
-    }
-    if (level >= 8) {
-        rules_for_relations.push(...[
-            [false, 2, (j1, j2) => j1 >= j2, 'notLeft'],
-            [false, 2, (j1, j2) => j1 <= j2, 'notRight'],
-        ]);
-    }
-    if (level >= 9) {
-        rules_for_relations.push(...[
-            [false, 2, (j1, j2) => j1 % 2 !== j2 % 2,
-                'otherParity', except_flag],
-            [false, 2, (j1, j2) => j1 % 2 === j2 % 2,
-                'sameParity', except_flag],
-        ]);
-    }
-    if (level >= 10) {
-        rules_for_relations.push(...[
-            [false, 3, (j1, j2, j3) => (j1 === j2 && j1 !== j3) || (j1 !== j2 && j1 === j3),
-                'oneOf', except_flag],
-            [false, 3, (j1, j2, j3) => (j1 === j2 && j1 !== j3) || (j1 !== j2 && j1 === j3),
-                'oneOf', except_flag],
-        ]);
-    }
-    if (level >= 11) {
-        rules_for_relations.push(...[
-            [false, 3, (j1, j2, j3) => j1 === j2 || j1 === j3,
-                'anyOf', except_flag],
-            [false, 3, (j1, j2, j3) => j1 === j2 || j1 === j3,
-                'anyOf', except_flag],
-        ]);
-    }
-    if (level >= 12) {
-        rules_for_relations.push(...[
-            [false, 3, (j1, j2, j3) => j1 !== j2 || j1 !== j3,
-                'notBoth', except_flag],
-            [false, 3, (j1, j2, j3) => j1 !== j2 || j1 !== j3,
-                'notBoth', except_flag],
-        ]);
-    }
-    if (level >= 13) {
-        rules_for_relations.pop(0); // pop '=='
-    }
-    if (level >= 14) {
-        rules_for_relations.pop(0); // pop 'is on the left of'
-        rules_for_relations.pop(0); // pop 'is on the right of'
-    }
-    if (level >= 15) {
-        rules_for_relations.pop(0); // pop 'is on the far left'
-        rules_for_relations.pop(0); // pop 'is on the far right'
-        if (m_objects % 2 !== 0) {
-            rules_for_relations.pop(0); // pop 'is in the middle'
-        }
-    }
-    if (level >= 16) {
-        rules_for_relations.pop(0); // pop 'is between'
-    } if (level >= 17) {
-        rules_for_relations.pop(0); // pop 'is on the left or right of'
-        rules_for_relations.pop(0); // pop 'is on the far left or far right'
-    } if (level >= 18) {
-        rules_for_relations.pop(0); // pop 'is in an odd position'
-        rules_for_relations.pop(0); // pop 'is in an even position'
-    } if (level >= 19) {
-        rules_for_relations.pop(0); // pop 'is somewhere to the left of'
-        rules_for_relations.pop(0); // pop 'is somewhere to the right of'
-    } if (level >= 20) {
-        rules_for_relations.pop(0); // pop '!='
-    }
-    return rules_for_relations;
+// Ce que le joueur sait au départ : tout est possible, sauf les noms, écrits sur les fiches.
+function generateRange(table) {
+    return table.map((row, i) => row.map(value => new Set(chosenKinds[i] === "Name" ? [value] : row)));
 }
 
 function setIntersection(setA, setB) {
@@ -576,9 +355,6 @@ function updateRange(wns, rns, cmp) {
   return changed;
 }
 
-
-
-
 function updateRanges(relations, ranges) {
   let changed = false;
   relations.forEach(relation => {
@@ -701,8 +477,6 @@ const Actor = {
     }
 }
 
-
-
 let kinds_dict = {
   "Name": [
       "red", "grey", "oliver", "pink", "brown",
@@ -723,37 +497,55 @@ let kinds_dict = {
 let kinds = Array.from(Object.keys(kinds_dict));
 let chosenKinds = kinds.slice(0, 4);
 
-// Tire une nouvelle énigme : table[catégorie] = [nom, valeur du suspect 1, 2, 3, 4]
+// Tire une nouvelle énigme : table[catégorie][suspect] est la solution.
 function newRiddle() {
-  let table = chosenKinds.map((kind) => [kind, ...randomShuffle(kinds_dict[kind]).slice(0, 4)]);
-  let [solutions, premises, relations] = generateRiddle(table, 12);
-  // Triées par ordre alphabétique : dans l'ordre d'origine, elles donneraient la solution.
-  let options = solutions[0].map((row, y) => (
-    row.map((set) => [...set][0])
-      .sort((a, b) => label(chosenKinds[y], a).localeCompare(label(chosenKinds[y], b)))
-  ));
-  return { premises, relations, options };
+  let byLabel = (kind) => (a, b) => label(kind, a).localeCompare(label(kind, b));
+  let table = chosenKinds.map((kind) => randomShuffle(kinds_dict[kind]).slice(0, 4));
+  let name_row = chosenKinds.indexOf("Name");
+  table[name_row].sort(byLabel("Name"));
+  let names = table[name_row];
+  let culprit = randomInt(0, names.length - 1);
+  let testimonies = generateTestimonies(table, culprit);
+  let relations = removeUselessRelations(generateClues(table), testimonies, names[culprit], table);
+  return {
+    relations,
+    testimonies,
+    // Triées par ordre alphabétique : dans l'ordre d'origine, elles donneraient la solution.
+    options: table.map((row, y) => row.slice().sort(byLabel(chosenKinds[y]))),
+  };
 }
 
-// grid[catégorie][suspect], "" tant que rien n'est choisi
-const emptyGrid = () => chosenKinds.map(() => ["", "", "", ""]);
+// grid[catégorie][suspect] : les noms sont connus, le reste est "" tant que rien n'est choisi
+const emptyGrid = ({ options }) => (
+  options.map((row, y) => (chosenKinds[y] === "Name" ? row : row.map(() => "")))
+);
 
-const Suspect = ({options, grid, index, onChange}) => (
-  <section className="suspect">
-    <h2>Suspect n°{index + 1}</h2>
-    {chosenKinds.map((kind, y) => (
-      <label key={kind}>
-        <span>{kindLabel(kind)}</span>
-        <select value={grid[y][index]} onChange={(e) => onChange(e.target.value, index, y)}>
-          <option value="">?</option>
-          {options[y].map((option) => (
-            <option key={option} value={option}>{label(kind, option)}</option>
-          ))}
-        </select>
-      </label>
-    ))}
-  </section>
-)
+const Suspect = ({name, options, grid, index, onChange}) => {
+  let { sex, size, tatoo, hat } = Actor.people[name];
+  return (
+    <section className="suspect">
+      <div>
+        <h2>{label("Name", name)}</h2>
+        <p className="traits">
+          <span>{sex === "man" ? "homme" : "femme"}, {(size / 100).toFixed(2).replace(".", ",")} m</span>
+          {tatoo && <span className="tag">tatouage</span>}
+          {hat && <span className="tag">chapeau</span>}
+        </p>
+      </div>
+      {chosenKinds.map((kind, y) => kind !== "Name" && (
+        <label key={kind}>
+          <span>{kindLabel(kind)}</span>
+          <select value={grid[y][index]} onChange={(e) => onChange(e.target.value, index, y)}>
+            <option value="">?</option>
+            {options[y].map((option) => (
+              <option key={option} value={option}>{label(kind, option)}</option>
+            ))}
+          </select>
+        </label>
+      ))}
+    </section>
+  );
+}
 
 // true : indice respecté, false : contredit, null : pas encore vérifiable
 function checkRelation([, values, func], grid) {
@@ -779,50 +571,84 @@ function checkRelation([, values, func], grid) {
 
 const clueClass = (valid) => (valid === null ? "" : valid ? "ok" : "wrong");
 
-const Clues = ({grid, premises, relations}) => (
+// Un témoignage doit être faux si on accuse son auteur, vrai sinon.
+function checkTestimony(testimony, accused, grid) {
+  return accused === null
+    ? null
+    : checkRelation(testimonyRelation(testimony, testimony.name === accused), grid);
+}
+
+// La solution est unique : si tout est rempli et cohérent, c'est gagné.
+function isWon({ relations, testimonies }, grid, accused) {
+  return accused !== null
+    && grid.every((row) => !row.includes("") && new Set(row).size === row.length)
+    && relations.every((relation) => checkRelation(relation, grid) === true)
+    && testimonies.every((t) => checkTestimony(t, accused, grid) === true);
+}
+
+const Testimonies = ({testimonies, grid, accused, onAccuse}) => (
   <section className="panel">
-    <h2>Indices</h2>
+    <h2>Témoignages</h2>
+    <p className="hint">Le coupable ment, les trois autres disent la vérité. Qui accuses-tu&nbsp;?</p>
     <ul className="clues">
-      {premises.map((text, i) => (
-        <li key={i} className={clueClass(checkRelation(relations[i], grid))}>{text}</li>
+      {testimonies.map((t) => (
+        <li key={t.name} className={"testimony " + clueClass(checkTestimony(t, accused, grid))}>
+          <span className="words"><strong>{label("Name", t.name)} :</strong> « {t.text} »</span>
+          <button type="button" className="accuse" aria-pressed={accused === t.name}
+            aria-label={"Accuser " + label("Name", t.name)}
+            onClick={() => onAccuse(accused === t.name ? null : t.name)}>
+            {accused === t.name ? "Coupable" : "Accuser"}
+          </button>
+        </li>
       ))}
     </ul>
   </section>
 )
 
-const Notebook = () => {
-  let outside = Object.keys(Actor.room).filter((x) => !Actor.room[x].inside);
+const Victory = ({accused, grid}) => {
+  let col = grid[chosenKinds.indexOf("Name")].indexOf(accused);
+  let items = chosenKinds.map((kind, y) => ({ kind, value: grid[y][col] }));
+  return (
+    <section className="victory">
+      <h2>Affaire résolue&nbsp;!</h2>
+      <p>{confession(items)}</p>
+    </section>
+  );
+}
+
+const Clues = ({grid, relations, rooms}) => {
+  let outside = rooms.filter((x) => !Actor.room[x].inside);
   return (
     <section className="panel">
-      <h2>Carnet</h2>
-      <ul className="people">
-        {Object.entries(Actor.people).map(([name, x]) => (
-          <li key={name}>
-            <strong>{label("Name", name)}</strong>
-            <span>{x.sex === "man" ? "homme" : "femme"}, {(x.size / 100).toFixed(2).replace(".", ",")} m</span>
-            {x.tatoo && <span className="tag">tatouage</span>}
-            {x.hat && <span className="tag">chapeau</span>}
+      <h2>Indices</h2>
+      {outside.length > 0 && (
+        <p className="hint">À l&apos;extérieur : {outside.map((x) => label("Room", x)).join(", ")}.</p>
+      )}
+      <ul className="clues">
+        {relations.map((relation, i) => (
+          <li key={i} className={clueClass(checkRelation(relation, grid))}>
+            <span className="words">{relation[3]}</span>
           </li>
         ))}
       </ul>
-      <p className="outside">
-        <strong>Lieux à l&apos;extérieur :</strong> {outside.map((x) => label("Room", x)).join(", ")}
-      </p>
     </section>
   );
 }
 
 export default function App() {
   const [riddle, setRiddle] = useState(newRiddle);
-  const [grid, setGrid] = useState(emptyGrid);
+  const [grid, setGrid] = useState(() => emptyGrid(riddle));
+  const [accused, setAccused] = useState(null);
 
   const onChange = (value, x, y) => {
     setGrid(grid.map((row, i) => (i === y ? row.map((old, j) => (j === x ? value : old)) : row)));
   };
 
   const restart = () => {
-    setRiddle(newRiddle());
-    setGrid(emptyGrid());
+    let next = newRiddle();
+    setRiddle(next);
+    setGrid(emptyGrid(next));
+    setAccused(null);
   };
 
   return (
@@ -832,14 +658,17 @@ export default function App() {
         <button type="button" onClick={restart}>Nouvelle énigme</button>
       </header>
       <main>
+        <div role="status" className="status">
+          {isWon(riddle, grid, accused) && <Victory accused={accused} grid={grid}/>}
+        </div>
         <div className="suspects">
-          {grid[0].map((_, i) => (
-            <Suspect key={i} options={riddle.options} grid={grid} index={i} onChange={onChange}/>
+          {grid[chosenKinds.indexOf("Name")].map((name, i) => (
+            <Suspect key={name} name={name} options={riddle.options} grid={grid} index={i} onChange={onChange}/>
           ))}
         </div>
         <div className="panels">
-          <Clues grid={grid} premises={riddle.premises} relations={riddle.relations}/>
-          <Notebook/>
+          <Testimonies testimonies={riddle.testimonies} grid={grid} accused={accused} onAccuse={setAccused}/>
+          <Clues grid={grid} relations={riddle.relations} rooms={riddle.options[chosenKinds.indexOf("Room")]}/>
         </div>
       </main>
     </>

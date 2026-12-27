@@ -1,17 +1,20 @@
 // Met les indices en phrases.
-// Chaque valeur ("Knife", "kitchen"...) a trois formes :
+// Chaque valeur ("Knife", "kitchen"...) a plusieurs formes :
 //   who  : désigne la personne       -> "la personne qui avait le couteau"
 //   is   : ce qu'on dit d'elle       -> "avait le couteau"
 //   isNot: la même chose à la forme négative
+// Les lieux et les armes ont aussi seen, pour les témoignages : "avec le couteau".
 // Pour ajouter une valeur : une ligne dans WORDS suffit.
 
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const room = (label, place) => ({
   label, who: `la personne vue ${place}`, is: `était ${place}`, isNot: `n'était pas ${place}`,
+  seen: place,
 });
 const weapon = (label, withArticle) => ({
   label, who: `la personne qui avait ${withArticle}`, is: `avait ${withArticle}`, isNot: `n'avait pas ${withArticle}`,
+  seen: `avec ${withArticle}`,
 });
 const motive = (label, why) => ({
   label, who: `la personne qui a agi ${why}`, is: `a agi ${why}`, isNot: `n'a pas agi ${why}`,
@@ -74,26 +77,6 @@ const SENTENCES = {
   same: (a, b) => { const [s, p] = nameFirst(a, b); return `${who(s)} ${is(p)}`; },
   different: (a, b) => { const [s, p] = nameFirst(a, b); return `${who(s)} ${isNot(p)}`; },
 
-  justLeft: (a, b) => `${who(a)} est juste à gauche de ${who(b)}`,
-  justRight: (a, b) => `${who(a)} est juste à droite de ${who(b)}`,
-  nextTo: (a, b) => `${who(a)} est juste à côté de ${who(b)}`,
-  left: (a, b) => `${who(a)} est quelque part à gauche de ${who(b)}`,
-  right: (a, b) => `${who(a)} est quelque part à droite de ${who(b)}`,
-  notLeft: (a, b) => `${who(a)} n'est pas à gauche de ${who(b)}${maybeSame(a, b)}`,
-  notRight: (a, b) => `${who(a)} n'est pas à droite de ${who(b)}${maybeSame(a, b)}`,
-  justBetween: (a, b, c) => `${who(a)} est juste entre ${who(b)} et ${who(c)}`,
-  between: (a, b, c) => `${who(a)} est quelque part entre ${who(b)} et ${who(c)}`,
-
-  farLeft: (a) => `${who(a)} est tout à gauche`,
-  farRight: (a) => `${who(a)} est tout à droite`,
-  middle: (a) => `${who(a)} est au milieu`,
-  farEnd: (a) => `${who(a)} est à l'une des deux extrémités`,
-  odd: (a) => `${who(a)} est à une position impaire`,
-  even: (a) => `${who(a)} est à une position paire`,
-  otherParity: (a, b) => `entre ${who(a)} et ${who(b)}, l'une des positions est paire et l'autre impaire`,
-  sameParity: (a, b) =>
-    `les positions de ${who(a)} et de ${who(b)} sont toutes les deux paires ou toutes les deux impaires${maybeSame(a, b)}`,
-
   // a est le sujet commun
   oneOf: (a, b, c) => `soit ${who(a)} ${is(b)}, soit ${who(a)} ${is(c)}, mais pas les deux`,
   anyOf: (a, b, c) => `${who(a)} ${is(b)} ou ${is(c)}, ou les deux`,
@@ -108,9 +91,16 @@ const SENTENCES = {
   isInside: (a) => `${who(a)} était à l'intérieur`,
 };
 
-// Deux valeurs de catégories différentes peuvent appartenir à la même personne.
-function maybeSame(a, b) {
-  return a.kind === b.kind ? "" : " (c'est peut-être la même personne)";
+export const sentence = (type, items) => `${capitalize(SENTENCES[type](...items))}.`;
+
+// « J'ai vu la personne avec la hache dans le home cinéma. »
+export function testimony(person, seen) {
+  const someone = person.kind === "Weapon" ? `la personne ${word(person).seen}` : who(person);
+  return `J'ai vu ${someone} ${word(seen).seen}.`;
 }
 
-export const sentence = (type, items) => `${capitalize(SENTENCES[type](...items))}.`;
+// Le mot de la fin : items décrit le coupable, son nom d'abord.
+export function confession([name, ...rest]) {
+  const facts = rest.map(is);
+  return `${who(name)} a menti : ${who(name)} ${facts.slice(0, -1).join(", ")} et ${facts.at(-1)}.`;
+}
