@@ -102,7 +102,9 @@ const SENTENCES = {
   isMan: (a) => `${who(a)} est un homme`,
   isWoman: (a) => `${who(a)} est une femme`,
   haveTatoo: (a) => `${who(a)} a un tatouage`,
+  haveHat: (a) => `${who(a)} porte un chapeau`,
   haveSize: (a) => `${who(a)} mesure au moins 1,70 m`,
+  isSmall: (a) => `${who(a)} mesure moins de 1,70 m`,
   isInside: (a) => `${who(a)} était à l'intérieur`,
 };
 

@@ -31,7 +31,7 @@ function setDifference(setA, setB) {
   return _difference;
 }
 
-// Chance d'essayer d'abord un trait (homme/femme, tatouage, taille, intérieur)
+// Chance d'essayer d'abord un trait (homme/femme, tatouage, chapeau, taille, intérieur)
 // comme prochain indice ; plus c'est haut, plus il y en a dans l'énigme.
 const TRAIT_CHANCE = 0.85;
 
@@ -317,7 +317,9 @@ function generateRules(m_objects, level) {
         [true, 1, "isMan", 'isMan'],
         [true, 1, "isWoman", 'isWoman'], 
         [true, 1, "haveTatoo", 'haveTatoo'], 
-        [true, 1, "haveSize", 'haveSize'], 
+        [true, 1, "haveHat", 'haveHat'],
+        [true, 1, "haveSize", 'haveSize'],
+        [true, 1, "isSmall", 'isSmall'],
         [true, 1, "isInside", 'isInside'], 
     ];
     if (m_objects % 2 !== 0) {
@@ -616,6 +618,10 @@ const Actor = {
             line: "Name",
             lambda: (x,data) => (data['people'][x]['size'] >= 170) 
         },
+        isSmall: {
+            line: "Name",
+            lambda: (x,data) => (data['people'][x]['size'] < 170) 
+        },
         isInside: {
             line: "Room",
             lambda: (x,data) => (data['room'][x]['inside'] === true)
@@ -717,87 +723,37 @@ let kinds_dict = {
 let kinds = Array.from(Object.keys(kinds_dict));
 let chosenKinds = kinds.slice(0, 4);
 
-let table = [];
-chosenKinds.forEach(kind => {
-  let first = [kind];
-  let other = randomShuffle(kinds_dict[kind]).slice(0, 4);
-  let row = [kind], sortedVars = other.slice().sort();
-  for (let i = 0; i < 4; ++i) {
-      row.push(sortedVars);
-  }
-  table.push(first.concat(other));
-});
+// Tire une nouvelle énigme : table[catégorie] = [nom, valeur du suspect 1, 2, 3, 4]
+function newRiddle() {
+  let table = chosenKinds.map((kind) => [kind, ...randomShuffle(kinds_dict[kind]).slice(0, 4)]);
+  let [solutions, premises, relations] = generateRiddle(table, 12);
+  // Triées par ordre alphabétique : dans l'ordre d'origine, elles donneraient la solution.
+  let options = solutions[0].map((row, y) => (
+    row.map((set) => [...set][0])
+      .sort((a, b) => label(chosenKinds[y], a).localeCompare(label(chosenKinds[y], b)))
+  ));
+  return { premises, relations, options };
+}
 
+// grid[catégorie][suspect], "" tant que rien n'est choisi
+const emptyGrid = () => chosenKinds.map(() => ["", "", "", ""]);
 
-
-const Dropdown = function({kind, options, value, onChange}) {
-  return(
-    <select aria-label={kindLabel(kind)} value={value} onChange={(e) => onChange(e.target.value)}>
-    <option value="">{kindLabel(kind)}…</option>
-    {options.map((option) => (
-        <option key={option} value={option}>
-            {label(kind, option)}
-        </option>
+const Suspect = ({options, grid, index, onChange}) => (
+  <section className="suspect">
+    <h2>Suspect n°{index + 1}</h2>
+    {chosenKinds.map((kind, y) => (
+      <label key={kind}>
+        <span>{kindLabel(kind)}</span>
+        <select value={grid[y][index]} onChange={(e) => onChange(e.target.value, index, y)}>
+          <option value="">?</option>
+          {options[y].map((option) => (
+            <option key={option} value={option}>{label(kind, option)}</option>
+          ))}
+        </select>
+      </label>
     ))}
-  </select>
-  )
-}
-
-
-
-const Column = function({options, grid, index, onChange}) {
-  return(
-    <div className="column">
-      <span className = "title">{"Suspect n°" + (index + 1)}</span>
-      <ul>
-      {chosenKinds.map((kind, y) => (
-        <li key={kind}>
-          <Dropdown kind={kind} options={options[y]} value={grid[y][index]}
-            onChange={(value) => onChange(value, index, y)}/>
-        </li>
-      ))}
-      </ul>
-    </div>
-
-  )
-
-}
-
-const ShowIndiceLine = function ({valide, text}) {
-    let classToAdd = ""
-    if (valide !== null) {
-        classToAdd = (valide) ? "strip":"red";
-    }
-    return(
-    <li className={classToAdd}>{text}</li>
-    );
-}
-
-const ShowDescription = ({name, sex, haveTatoo, size}) => {
-    return(
-        <li>
-          {label("Name", name)} : {sex === "man" ? "homme" : "femme"}, {size} cm, {haveTatoo ? "avec" : "sans"} tatouage
-        </li>
-    )
-
-}
-
-const ShowPeople = () => {
-    let outside = Object.keys(Actor.room).filter((x) => !Actor.room[x].inside);
-    return(
-    <div>
-        <h2>Carnet</h2>
-
-        <ul className="notes">
-            {Object.entries(Actor.people).map(([name, x]) => (
-              <ShowDescription key={name} name={name} sex={x.sex} haveTatoo={x.tatoo} size={x.size}/>
-            ))}
-            <li>Lieux à l&apos;extérieur : {outside.map((x) => label("Room", x)).join(", ")}</li>
-        </ul>
-
-    </div>
-    );
-}
+  </section>
+)
 
 // true : indice respecté, false : contredit, null : pas encore vérifiable
 function checkRelation([, values, func], grid) {
@@ -821,47 +777,71 @@ function checkRelation([, values, func], grid) {
     return value === "" ? null : lambda(value, Actor);
 }
 
-const ShowIndice = function({grid, premises, relations})  {
-    return(
-        <div>
-            <h2>Indices</h2>
-            <ul className="notes">
-            {premises.map((text, i) => (
-              <ShowIndiceLine key={i} text={text} valide={checkRelation(relations[i], grid)}/>
-            ))}
-            </ul>
-        </div>
-      )
+const clueClass = (valid) => (valid === null ? "" : valid ? "ok" : "wrong");
+
+const Clues = ({grid, premises, relations}) => (
+  <section className="panel">
+    <h2>Indices</h2>
+    <ul className="clues">
+      {premises.map((text, i) => (
+        <li key={i} className={clueClass(checkRelation(relations[i], grid))}>{text}</li>
+      ))}
+    </ul>
+  </section>
+)
+
+const Notebook = () => {
+  let outside = Object.keys(Actor.room).filter((x) => !Actor.room[x].inside);
+  return (
+    <section className="panel">
+      <h2>Carnet</h2>
+      <ul className="people">
+        {Object.entries(Actor.people).map(([name, x]) => (
+          <li key={name}>
+            <strong>{label("Name", name)}</strong>
+            <span>{x.sex === "man" ? "homme" : "femme"}, {(x.size / 100).toFixed(2).replace(".", ",")} m</span>
+            {x.tatoo && <span className="tag">tatouage</span>}
+            {x.hat && <span className="tag">chapeau</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="outside">
+        <strong>Lieux à l&apos;extérieur :</strong> {outside.map((x) => label("Room", x)).join(", ")}
+      </p>
+    </section>
+  );
 }
 
 export default function App() {
-  const [[solutions, premises, relations]] = useState(() => generateRiddle(table, 12));
-  // grid[catégorie][suspect], "" tant que rien n'est choisi
-  const [grid, setGrid] = useState(() => table.map((row) => row.slice(1).map(() => "")));
+  const [riddle, setRiddle] = useState(newRiddle);
+  const [grid, setGrid] = useState(emptyGrid);
 
   const onChange = (value, x, y) => {
     setGrid(grid.map((row, i) => (i === y ? row.map((old, j) => (j === x ? value : old)) : row)));
   };
 
-  // Triées par ordre alphabétique : dans l'ordre d'origine, elles donneraient la solution.
-  let options = solutions[0].map((row, y) => (
-    row.map((set) => [...set][0])
-      .sort((a, b) => label(chosenKinds[y], a).localeCompare(label(chosenKinds[y], b)))
-  ));
+  const restart = () => {
+    setRiddle(newRiddle());
+    setGrid(emptyGrid());
+  };
 
   return (
     <>
-      <div className="card">
-
-        <div className='container'>
-            {grid[0].map((_, i) => (
-              <Column key={i} options={options} grid={grid} index={i} onChange={onChange}/>
-            ))}
+      <header>
+        <h1>Zebra</h1>
+        <button type="button" onClick={restart}>Nouvelle énigme</button>
+      </header>
+      <main>
+        <div className="suspects">
+          {grid[0].map((_, i) => (
+            <Suspect key={i} options={riddle.options} grid={grid} index={i} onChange={onChange}/>
+          ))}
         </div>
-        <ShowIndice grid={grid} premises={premises} relations={relations}/>
-        <ShowPeople/>
-
-      </div>
+        <div className="panels">
+          <Clues grid={grid} premises={riddle.premises} relations={riddle.relations}/>
+          <Notebook/>
+        </div>
+      </main>
     </>
   )
 }
