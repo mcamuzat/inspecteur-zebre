@@ -29,6 +29,13 @@ export const Description = ({name}) => {
   );
 }
 
+export const NotesHelp = () => (
+  <p className="hint">
+    Clique sur un dessin pour le barrer, encore une fois pour le remettre.
+    Clic droit (ou appui long) pour le choisir ; le dernier qui reste est choisi tout seul.
+  </p>
+)
+
 const clueClass = (valid) => (valid === null ? "" : valid ? "ok" : "wrong");
 
 // valid : true (respecté), false (contredit) ou null (pas encore vérifiable)

@@ -51,6 +51,21 @@ const WORDS = {
   },
 };
 
+// Le dessin de chaque valeur, pour les cases à notes.
+const ICONS = {
+  Room: {
+    "kitchen": "🍳", "saloon": "🛋️", "balcony": "🪴", "chamber": "🛏️", "home-cinema": "🎬",
+    "pool": "🏊", "billard room": "🎱", "train": "🚂", "garage": "🚗",
+  },
+  Weapon: {
+    "Gun": "🔫", "Axe": "🪓", "Sword": "⚔️", "Snake": "🐍", "Knife": "🔪",
+    "Blowgun": "🎯", "Poison": "☠️", "String": "🪢",
+  },
+  Motivation: { "robbing": "💎", "money": "💰", "love": "❤️", "hate": "😡", "blackmail": "✉️" },
+};
+
+export const icon = (kind, value) => ICONS[kind]?.[value] ?? label(kind, value);
+
 const KIND_LABELS = { Name: "Nom", Room: "Lieu", Weapon: "Arme", Motivation: "Mobile" };
 
 export const kindLabel = (kind) => KIND_LABELS[kind] ?? kind;

@@ -1,9 +1,10 @@
 // Mode « L'enquête » : le lieu, l'arme et le mobile de chaque suspect.
 import { useState } from 'react'
 import { Actor } from './actors.js'
-import { confession, kindLabel, label, sentence, testimony } from './phrases.js'
+import NoteCell from './NoteCell.jsx'
+import { confession, icon, kindLabel, label, sentence, testimony } from './phrases.js'
 import { randomChoice, randomFloat, randomInt, randomShuffle } from './random.js'
-import { Clue, Description, Header, Testimonies, Victory } from './ui.jsx'
+import { Clue, Description, Header, NotesHelp, Testimonies, Victory } from './ui.jsx'
 
 function setDifference(setA, setB) {
   let _difference = new Set(setA);
@@ -396,32 +397,44 @@ function newRiddle() {
   };
 }
 
-// grid[catégorie][suspect] : les noms sont connus, le reste est "" tant que rien n'est choisi
-const emptyGrid = ({ options }) => (
-  options.map((row, y) => (chosenKinds[y] === "Name" ? row : row.map(() => "")))
+// cells[catégorie][suspect] = { value, out } : le choix du joueur ("" s'il hésite encore)
+// et les valeurs qu'il a barrées. Les noms sont connus dès le départ.
+const emptyCells = ({ options }) => (
+  options.map((row, y) => row.map((x) => ({ value: chosenKinds[y] === "Name" ? x : "", out: [] })))
 );
 
-const Suspect = ({name, options, grid, index, onChange}) => {
-  return (
-    <section className="suspect">
-      <div>
-        <h2>{label("Name", name)}</h2>
-        <Description name={name}/>
+const Suspect = ({name, options, cells, grid, index, onChange}) => (
+  <section className="suspect">
+    <div>
+      <h2>{label("Name", name)}</h2>
+      <Description name={name}/>
+    </div>
+    {chosenKinds.map((kind, y) => kind !== "Name" && (
+      <div key={kind}>
+        <span className="kind">{kindLabel(kind)}</span>
+        <NoteCell kind={kind} options={options[y]} cell={cells[y][index]}
+          taken={grid[y].filter((x, j) => x !== "" && j !== index)}
+          title={`${kindLabel(kind)}, ${label("Name", name)}`}
+          onChange={(cell) => onChange(cell, index, y)}/>
       </div>
+    ))}
+  </section>
+)
+
+// Ce que veut dire chaque dessin
+const Legend = ({options}) => (
+  <section className="panel legend">
+    <NotesHelp/>
+    <dl>
       {chosenKinds.map((kind, y) => kind !== "Name" && (
-        <label key={kind}>
-          <span>{kindLabel(kind)}</span>
-          <select value={grid[y][index]} onChange={(e) => onChange(e.target.value, index, y)}>
-            <option value="">?</option>
-            {options[y].map((option) => (
-              <option key={option} value={option}>{label(kind, option)}</option>
-            ))}
-          </select>
-        </label>
+        <div key={kind}>
+          <dt>{kindLabel(kind)}</dt>
+          {options[y].map((x) => <dd key={x}><span aria-hidden="true">{icon(kind, x)}</span> {label(kind, x)}</dd>)}
+        </div>
       ))}
-    </section>
-  );
-}
+    </dl>
+  </section>
+)
 
 // true : indice respecté, false : contredit, null : pas encore vérifiable
 function checkRelation([, values, func], grid) {
@@ -485,17 +498,20 @@ const Clues = ({grid, relations, rooms}) => {
 
 export default function Classic({mode, onMode}) {
   const [riddle, setRiddle] = useState(newRiddle);
-  const [grid, setGrid] = useState(() => emptyGrid(riddle));
+  const [cells, setCells] = useState(() => emptyCells(riddle));
   const [accused, setAccused] = useState(null);
 
-  const onChange = (value, x, y) => {
-    setGrid(grid.map((row, i) => (i === y ? row.map((old, j) => (j === x ? value : old)) : row)));
+  // grid[catégorie][suspect] : seulement les choix, sans les notes
+  const grid = cells.map((row) => row.map((cell) => cell.value));
+
+  const onChange = (cell, x, y) => {
+    setCells(cells.map((row, i) => (i === y ? row.map((old, j) => (j === x ? cell : old)) : row)));
   };
 
   const restart = () => {
     let next = newRiddle();
     setRiddle(next);
-    setGrid(emptyGrid(next));
+    setCells(emptyCells(next));
     setAccused(null);
   };
 
@@ -506,9 +522,11 @@ export default function Classic({mode, onMode}) {
         <Victory text={isWon(riddle, grid, accused) ? verdict(accused, grid) : null}/>
         <div className="suspects">
           {grid[chosenKinds.indexOf("Name")].map((name, i) => (
-            <Suspect key={name} name={name} options={riddle.options} grid={grid} index={i} onChange={onChange}/>
+            <Suspect key={name} name={name} options={riddle.options} cells={cells} grid={grid}
+              index={i} onChange={onChange}/>
           ))}
         </div>
+        <Legend options={riddle.options}/>
         <div className="panels">
           <Testimonies title="Témoignages" accused={accused} onAccuse={setAccused}
             lines={riddle.testimonies.map((t) => ({ ...t, valid: checkTestimony(t, accused, grid) }))}/>

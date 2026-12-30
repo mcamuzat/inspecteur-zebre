@@ -43,8 +43,7 @@ button:hover {
   filter: brightness(1.12);
 }
 
-button:focus-visible,
-select:focus-visible {
+button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -93,20 +92,102 @@ nav {
   border-top: 4px solid var(--accent);
 }
 
-.suspect label span {
+.kind {
   display: block;
   color: var(--muted);
   font-size: 0.8rem;
 }
 
-.suspect select {
-  width: 100%;
-  padding: 0.45rem 0.4rem;
+/* Cases à notes : 3 dessins par ligne, ou un seul en grand une fois choisi */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 2.6rem;
+  gap: 2px;
+  min-height: calc(5.2rem + 6px);
+  padding: 1px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--page);
+}
+
+.notes button {
+  padding: 0;
+  border-radius: 4px;
+  background: var(--line);
   color: var(--ink);
-  font: inherit;
+  line-height: 1;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.note-option {
+  font-size: 1.4rem;
+}
+
+.notes .out {
+  background: transparent;
+  opacity: 0.25;
+  filter: grayscale(0.6);
+}
+
+.notes .out:hover {
+  opacity: 0.6;
+}
+
+.notes [aria-disabled="true"],
+.notes [aria-disabled="true"]:hover {
+  opacity: 0.12;
+  cursor: default;
+}
+
+.notes .placed {
+  grid-column: 1 / -1;
+  grid-row: 1 / span 2;
+  background: transparent;
+  font-size: 0.875rem;
+}
+
+.placed .icon {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 2.2rem;
+}
+
+.notes.bad {
+  border-color: var(--wrong);
+  background: var(--wrong-bg);
+}
+
+/* Ce que veut dire chaque dessin */
+.legend {
+  margin-top: 0.75rem;
+}
+
+.legend .hint {
+  margin-top: 0;
+}
+
+.legend dl {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.6rem 0 0;
+}
+
+.legend dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.legend dt {
+  min-width: 3.5rem;
+  font-weight: 600;
+}
+
+.legend dd {
+  margin: 0;
 }
 
 /* Témoignages à gauche, indices à droite */
@@ -202,17 +283,52 @@ nav {
 }
 
 .room {
-  min-height: 4.2rem;
+  min-height: 6rem;
   padding: 0.4rem 0.5rem;
   border: 1px solid var(--line);
   line-height: 1.3;
 }
 
-.room span {
+.room .note {
   display: block;
   color: var(--accent);
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+.room .people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin-top: 0.3rem;
+}
+
+.person {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.hour {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
+.hour span {
+  flex: none;
+  min-width: 3.5rem;
+  font-weight: 600;
+}
+
+.hour input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
 }
 
 .room.crime {
@@ -221,12 +337,14 @@ nav {
 
 /* La soirée : la grille des heures */
 .timetable {
+  margin-top: 0.75rem;
   overflow-x: auto;
 }
 
 .timetable table {
   width: 100%;
   min-width: 640px;
+  table-layout: fixed; /* les colonnes ne bougent pas quand on choisit une pièce */
   border-collapse: collapse;
 }
 
@@ -249,21 +367,6 @@ nav {
   margin: 0;
   font-size: 0.875rem;
   font-weight: 400;
-}
-
-.timetable select {
-  width: 100%;
-  padding: 0.45rem 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--page);
-  color: var(--ink);
-  font: inherit;
-}
-
-.timetable select[aria-invalid="true"] {
-  border-color: var(--wrong);
-  background: var(--wrong-bg);
 }
 
 /* Victoire : reste visible en haut quand on fait défiler */

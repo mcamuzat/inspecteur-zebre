@@ -2,73 +2,99 @@ import { useState } from 'react'
 import {
   HOURS, PLAN, ROOMS, checkAlibi, checkClue, crimeFacts, eveningConfession, isBadMove, isEveningWon, newEvening,
 } from './evening.js'
-import { label } from './phrases.js'
-import { Clue, Description, Header, Testimonies, Victory } from './ui.jsx'
+import NoteCell from './NoteCell.jsx'
+import { icon, label } from './phrases.js'
+import { Clue, Description, Header, NotesHelp, Testimonies, Victory } from './ui.jsx'
 
-const emptyGrid = ({ names }) => names.map(() => HOURS.map(() => ""));
+// cells[suspect][heure] = { value, out } : la pièce choisie ("" si le joueur hésite encore)
+// et celles qu'il a barrées.
+const emptyCells = ({ names }) => names.map(() => HOURS.map(() => ({ value: "", out: [] })));
 
-const Plan = ({crime}) => (
+// Le plan, avec les suspects là où le joueur les a placés à l'heure du curseur.
+const Plan = ({names, crime, grid}) => {
+  const [hour, setHour] = useState(0);
+  let isIn = (room) => names.filter((_, s) => grid[s][hour] === room);
+  let missing = isIn("");
+  return (
+    <section className="panel">
+      <h2>Plan</h2>
+      <label className="hour">
+        <span>À {HOURS[hour]} h</span>
+        <input type="range" min="0" max={HOURS.length - 1} value={hour}
+          aria-valuetext={`${HOURS[hour]} h`} onChange={(e) => setHour(Number(e.target.value))}/>
+      </label>
+      <div className="plan">
+        {PLAN.flat().map((room) => (
+          <div key={room} className={room === crime.room ? "room crime" : "room"}>
+            <span aria-hidden="true">{icon("Room", room)}</span> <span className="name">{label("Room", room)}</span>
+            {room === crime.room && <span className="note">crime, {HOURS[crime.hour]} h</span>}
+            {room === crime.store && <span className="note">{label("Weapon", crime.weapon)}</span>}
+            <div className="people">
+              {isIn(room).map((name) => <span key={name} className="person">{label("Name", name)}</span>)}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="hint">
+        {missing.length > 0
+          ? `Pas encore placés à ${HOURS[hour]} h : ${missing.map((name) => label("Name", name)).join(", ")}.`
+          : `Tout le monde est placé à ${HOURS[hour]} h.`}
+      </p>
+      <p className="hint">On passe d&apos;une pièce à l&apos;autre par les côtés, pas en diagonale.</p>
+    </section>
+  );
+}
+
+const Timetable = ({names, crime, cells, grid, onChange}) => (
   <section className="panel">
-    <h2>Plan</h2>
-    <div className="plan">
-      {PLAN.flat().map((room) => (
-        <div key={room} className={room === crime.room ? "room crime" : "room"}>
-          {label("Room", room)}
-          {room === crime.room && <span>crime, {HOURS[crime.hour]} h</span>}
-          {room === crime.store && <span>{label("Weapon", crime.weapon)}</span>}
-        </div>
-      ))}
-    </div>
-    <p className="hint">On passe d&apos;une pièce à l&apos;autre par les côtés, pas en diagonale.</p>
-  </section>
-)
-
-const Timetable = ({names, crime, grid, onChange}) => (
-  <section className="panel timetable">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Suspect</th>
-          {HOURS.map((hour, h) => (
-            <th key={hour} scope="col" className={h === crime.hour ? "crime" : ""}>
-              {hour} h{h === crime.hour && " (crime)"}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {names.map((name, s) => (
-          <tr key={name}>
-            <th scope="row">{label("Name", name)}<Description name={name}/></th>
+    <NotesHelp/>
+    <p className="hint">Les pièces sont rangées comme sur le plan.</p>
+    <div className="timetable">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Suspect</th>
             {HOURS.map((hour, h) => (
-              <td key={hour}>
-                <select value={grid[s][h]} onChange={(e) => onChange(s, h, e.target.value)}
-                  aria-label={`${label("Name", name)}, ${hour} h`} aria-invalid={isBadMove(grid[s], h)}>
-                  <option value="">?</option>
-                  {ROOMS.map((room) => <option key={room} value={room}>{label("Room", room)}</option>)}
-                </select>
-              </td>
+              <th key={hour} scope="col" className={h === crime.hour ? "crime" : ""}>
+                {hour} h{h === crime.hour && " (crime)"}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {names.map((name, s) => (
+            <tr key={name}>
+              <th scope="row">{label("Name", name)}<Description name={name}/></th>
+              {HOURS.map((hour, h) => (
+                <td key={hour}>
+                  <NoteCell kind="Room" options={ROOMS} cell={cells[s][h]} bad={isBadMove(grid[s], h)}
+                    title={`${label("Name", name)}, ${hour} h`} onChange={(cell) => onChange(s, h, cell)}/>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   </section>
 )
 
 export default function Evening({mode, onMode}) {
   const [riddle, setRiddle] = useState(newEvening);
-  const [grid, setGrid] = useState(() => emptyGrid(riddle));
+  const [cells, setCells] = useState(() => emptyCells(riddle));
   const [accused, setAccused] = useState(null);
 
-  const onChange = (s, h, room) => {
-    setGrid(grid.map((path, i) => (i === s ? path.map((old, j) => (j === h ? room : old)) : path)));
+  // grid[suspect][heure] : seulement les pièces choisies, sans les notes
+  const grid = cells.map((row) => row.map((cell) => cell.value));
+
+  const onChange = (s, h, cell) => {
+    setCells(cells.map((row, i) => (i === s ? row.map((old, j) => (j === h ? cell : old)) : row)));
   };
 
   const restart = () => {
     let next = newEvening();
     setRiddle(next);
-    setGrid(emptyGrid(next));
+    setCells(emptyCells(next));
     setAccused(null);
   };
 
@@ -84,9 +110,9 @@ export default function Evening({mode, onMode}) {
               {crimeFacts(riddle, accused, grid).map(({ text, valid }) => <Clue key={text} valid={valid}>{text}</Clue>)}
             </ul>
           </section>
-          <Plan crime={riddle.crime}/>
+          <Plan names={riddle.names} crime={riddle.crime} grid={grid}/>
         </div>
-        <Timetable names={riddle.names} crime={riddle.crime} grid={grid} onChange={onChange}/>
+        <Timetable names={riddle.names} crime={riddle.crime} cells={cells} grid={grid} onChange={onChange}/>
         <div className="panels">
           <Testimonies title="Alibis" accused={accused} onAccuse={setAccused}
             lines={riddle.alibis.map((alibi) => ({ ...alibi, valid: checkAlibi(riddle, alibi, accused, grid) }))}/>
