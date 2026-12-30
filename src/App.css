@@ -66,8 +66,29 @@ nav {
   color: var(--accent);
 }
 
-.restart {
+.streak {
+  margin: 0 0 0 auto;
+  font-weight: 600;
+}
+
+/* Énigme du jour ou partie libre, chrono, solution */
+.toolbar {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.timer {
   margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiet {
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
 }
 
 /* Les suspects : 5 colonnes, moins sur petit écran (voir la fin du fichier) */
@@ -270,7 +291,7 @@ nav {
   color: var(--on-accent);
 }
 
-/* La soirée : plan des pièces */
+/* Soirée mortelle : plan des pièces */
 .panels.first {
   margin: 0 0 0.75rem;
 }
@@ -335,7 +356,7 @@ nav {
   background: var(--wrong-bg);
 }
 
-/* La soirée : la grille des heures */
+/* Soirée mortelle : la grille des heures */
 .timetable {
   margin-top: 0.75rem;
   overflow-x: auto;
@@ -382,6 +403,22 @@ nav {
   border-radius: 10px;
   background: var(--ok);
   color: var(--paper);
+}
+
+.victory.revealed {
+  background: var(--muted);
+}
+
+.victory .share {
+  margin-top: 0.6rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.victory pre {
+  margin: 0.6rem 0 0;
+  white-space: pre-wrap;
+  user-select: all;
 }
 
 .victory p {

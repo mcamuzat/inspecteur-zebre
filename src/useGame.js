@@ -1,0 +1,104 @@
+// Une partie, dans l'un ou l'autre mode : l'énigme du jour (sauvegardée) ou une partie libre.
+import { useEffect, useState } from 'react'
+import { dayKey, load, save } from './daily.js'
+import { withSeed } from './random.js'
+
+const toGrid = (cells) => cells.map((row) => row.map((cell) => cell.value));
+
+// status : "playing", "won" ou "revealed" (solution affichée)
+const start = (rules, riddle) => (
+  { riddle, cells: rules.emptyCells(riddle), accused: null, elapsed: 0, mistakes: 0, status: "playing" }
+);
+
+function loadDaily(rules, day) {
+  let riddle = withSeed(`${day}:${rules.id}`, rules.create);
+  let game = { ...start(rules, riddle), day };
+  let saved = load(rules.id);
+  // Les indices sont comparés aussi : une mise à jour du générateur change l'énigme.
+  if (saved?.day !== day || JSON.stringify(saved.clues) !== JSON.stringify(rules.clueTexts(riddle))) {
+    return game;
+  }
+  let { cells, accused, elapsed, mistakes, status } = saved;
+  return { ...game, cells, accused, elapsed, mistakes, status };
+}
+
+function saveDaily(rules, { riddle, ...progress }) {
+  save(rules.id, { ...progress, clues: rules.clueTexts(riddle) });
+}
+
+// rules : { id, create, emptyCells, isWon, checkClues, clueTexts }, une constante par mode
+export function useGame(rules, { mode, onWin }) {
+  const [today, setToday] = useState(() => dayKey());
+  const [games, setGames] = useState(() => ({ daily: loadDaily(rules, today), free: null }));
+  const [kind, setKind] = useState("daily");
+  const { daily } = games;
+  const game = games[kind];
+  const playing = game.status === "playing";
+  const active = mode === rules.id;
+
+  const update = (change) => setGames((old) => ({ ...old, [kind]: { ...old[kind], ...change } }));
+
+  useEffect(() => saveDaily(rules, daily), [rules, daily]);
+
+  // Le chrono ne tourne que si l'énigme est à l'écran.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setToday(dayKey());
+      if (active && playing && !document.hidden) {
+        setGames((old) => ({ ...old, [kind]: { ...old[kind], elapsed: old[kind].elapsed + 1 } }));
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [active, playing, kind]);
+
+  const play = (cells, accused) => {
+    if (!playing) {
+      return;
+    }
+    let grid = toGrid(cells);
+    let before = rules.checkClues(game.riddle, toGrid(game.cells));
+    let after = rules.checkClues(game.riddle, grid);
+    // Une fausse piste : un indice qui vient de passer au rouge.
+    let mistakes = game.mistakes + after.filter((valid, i) => valid === false && before[i] !== false).length;
+    let won = rules.isWon(game.riddle, accused, grid);
+    update({ cells, accused, mistakes, status: won ? "won" : "playing" });
+    if (won && kind === "daily") {
+      onWin(game.day);
+    }
+  };
+
+  const reveal = () => {
+    let warning = kind === "daily" ? " Cette énigme ne comptera pas pour ta série." : "";
+    if (window.confirm(`Afficher la solution ?${warning}`)) {
+      let { grid, accused } = game.riddle.solution;
+      update({ cells: grid.map((row) => row.map((value) => ({ value, out: [] }))), accused, status: "revealed" });
+    }
+  };
+
+  const restart = () => setGames((old) => ({ ...old, free: start(rules, rules.create()) }));
+
+  return {
+    ...game,
+    grid: toGrid(game.cells),
+    done: !playing,
+    won: game.status === "won",
+    isDaily: kind === "daily",
+    dailyDay: daily.day,
+    newDayReady: daily.day !== today,
+    setCells: (cells) => play(cells, game.accused),
+    accuse: (accused) => play(game.cells, accused),
+    reveal,
+    restart,
+    playDaily: () => setKind("daily"),
+    playFree: () => {
+      if (games.free === null) {
+        restart();
+      }
+      setKind("free");
+    },
+    startNewDay: () => {
+      setGames((old) => ({ ...old, daily: loadDaily(rules, today) }));
+      setKind("daily");
+    },
+  };
+}

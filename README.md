@@ -1,12 +1,25 @@
-# React + Vite
+# 🦓 Inspecteur Zèbre
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Un jeu de déduction inspiré du *Zebra Puzzle*, avec un menteur en plus.
+On y joue ici : https://mcamuzat.github.io/inspecteur-zebre/
 
-Currently, two official plugins are available:
+- **L'enquête** : retrouver le lieu, l'arme et le mobile de chaque suspect.
+- **Soirée mortelle** : retrouver où était chacun, heure par heure.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Chaque mode a son énigme du jour, la même pour tout le monde. En résoudre au
+moins une par jour prolonge la série ; afficher la solution ne compte pas. Les
+parties libres sont illimitées.
 
-## Expanding the ESLint configuration
+## Développement
 
-If you are developing a production application, we recommend using TypeScript and enable type-aware lint rules. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```sh
+npm install
+npm run dev
+npm test
+```
+
+L'énigme du jour est tirée avec la date pour graine (`src/useGame.js`), sans
+serveur. Modifier le générateur, les suspects ou les mots change donc aussi les
+énigmes du jour, y compris celle en cours.
+
+Chaque poussée sur `master` publie le site (`.github/workflows/pages.yml`).

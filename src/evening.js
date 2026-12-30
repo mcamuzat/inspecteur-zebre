@@ -1,4 +1,4 @@
-// Mode « La soirée » : où était chaque suspect, heure par heure ?
+// Mode « Soirée mortelle » : où était chaque suspect, heure par heure ?
 //
 // La solution est un trajet par suspect : paths[suspect] = [pièce à 20 h, à 21 h, ...].
 // Pour résoudre, on garde pour chaque suspect la liste des trajets encore possibles,
@@ -230,7 +230,7 @@ export function newEvening() {
 }
 
 function drawEvening() {
-  let names = randomShuffle(Object.keys(Actor.people)).slice(0, SUSPECTS).sort((a, b) => name(a).localeCompare(name(b)));
+  let names = randomShuffle(Object.keys(Actor.people)).slice(0, SUSPECTS).sort((a, b) => name(a).localeCompare(name(b), "fr"));
   let { paths, culprit, crime } = randomCrime();
   let alibis = names.map((who, s) => {
     let room = s === culprit ? randomChoice(ROOMS.filter((x) => x !== crime.room)) : paths[s][crime.hour];
@@ -257,7 +257,7 @@ function drawEvening() {
       clues = without;
     }
   });
-  return { ...riddle, clues };
+  return { ...riddle, clues, solution: { grid: paths, accused: names[culprit] } };
 }
 
 // -------------------------------------------- vérifier la grille du joueur

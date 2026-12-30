@@ -4,7 +4,8 @@ import {
 } from './evening.js'
 import NoteCell from './NoteCell.jsx'
 import { icon, label } from './phrases.js'
-import { Clue, Description, Header, NotesHelp, Testimonies, Victory } from './ui.jsx'
+import { Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
+import { useGame } from './useGame.js'
 
 // cells[suspect][heure] = { value, out } : la pièce choisie ("" si le joueur hésite encore)
 // et celles qu'il a barrées.
@@ -79,30 +80,29 @@ const Timetable = ({names, crime, cells, grid, onChange}) => (
   </section>
 )
 
-export default function Evening({mode, onMode}) {
-  const [riddle, setRiddle] = useState(newEvening);
-  const [cells, setCells] = useState(() => emptyCells(riddle));
-  const [accused, setAccused] = useState(null);
+const RULES = {
+  id: "evening",
+  create: newEvening,
+  emptyCells,
+  isWon: isEveningWon,
+  checkClues: ({ clues }, grid) => clues.map((clue) => checkClue(clue, grid)),
+  clueTexts: ({ clues }) => clues.map((clue) => clue.text),
+};
 
-  // grid[suspect][heure] : seulement les pièces choisies, sans les notes
-  const grid = cells.map((row) => row.map((cell) => cell.value));
+export default function Evening(props) {
+  const game = useGame(RULES, props);
+  const { riddle, cells, grid, accused } = game;
 
   const onChange = (s, h, cell) => {
-    setCells(cells.map((row, i) => (i === s ? row.map((old, j) => (j === h ? cell : old)) : row)));
-  };
-
-  const restart = () => {
-    let next = newEvening();
-    setRiddle(next);
-    setCells(emptyCells(next));
-    setAccused(null);
+    game.setCells(cells.map((row, i) => (i === s ? row.map((old, j) => (j === h ? cell : old)) : row)));
   };
 
   return (
     <>
-      <Header mode={mode} onMode={onMode} onRestart={restart}/>
+      <Header {...props} game={game}/>
       <main>
-        <Victory text={isEveningWon(riddle, accused, grid) ? eveningConfession(riddle, accused) : null}/>
+        <Verdict mode="evening" game={game} streak={props.streak}
+          text={game.done ? eveningConfession(riddle, accused) : null}/>
         <div className="panels first">
           <section className="panel">
             <h2>L&apos;affaire</h2>
@@ -114,7 +114,7 @@ export default function Evening({mode, onMode}) {
         </div>
         <Timetable names={riddle.names} crime={riddle.crime} cells={cells} grid={grid} onChange={onChange}/>
         <div className="panels">
-          <Testimonies title="Alibis" accused={accused} onAccuse={setAccused}
+          <Testimonies title="Alibis" accused={accused} onAccuse={game.accuse}
             lines={riddle.alibis.map((alibi) => ({ ...alibi, valid: checkAlibi(riddle, alibi, accused, grid) }))}/>
           <section className="panel">
             <h2>Indices</h2>

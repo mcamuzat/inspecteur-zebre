@@ -17,3 +17,13 @@ export function randomInt(min, max) {
 export function randomChoice(unshuffled) {
   return unshuffled[randomInt(0, unshuffled.length - 1)];
 }
+
+// Même graine, mêmes tirages : c'est ce qui donne à tous la même énigme du jour.
+export function withSeed(seed, draw) {
+  random.use(seed);
+  try {
+    return draw();
+  } finally {
+    random.use(Math.random);
+  }
+}

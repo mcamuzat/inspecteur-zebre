@@ -1,20 +1,34 @@
 // Ce que les deux modes de jeu affichent de la même façon.
+import { useState } from 'react'
 import { Actor } from './actors.js'
+import { MODES, dayNumber, formatTime, shareText } from './daily.js'
 import { label } from './phrases.js'
 
-const MODES = { classic: "L'enquête", evening: "La soirée" };
+const Toggle = ({pressed, onClick, children}) => (
+  <button type="button" className="mode" aria-pressed={pressed} onClick={onClick}>{children}</button>
+)
 
-export const Header = ({mode, onMode, onRestart}) => (
+export const Header = ({mode, onMode, streak, game}) => (
   <header>
-    <h1>Zebra</h1>
+    <h1><span aria-hidden="true">🦓</span> Inspecteur Zèbre</h1>
     <nav aria-label="Mode de jeu">
       {Object.entries(MODES).map(([id, name]) => (
-        <button key={id} type="button" className="mode" aria-pressed={id === mode} onClick={() => onMode(id)}>
-          {name}
-        </button>
+        <Toggle key={id} pressed={id === mode} onClick={() => onMode(id)}>{name}</Toggle>
       ))}
     </nav>
-    <button type="button" className="restart" onClick={onRestart}>Nouvelle énigme</button>
+    <p className="streak" title="Jours de suite avec au moins une énigme du jour résolue">
+      <span aria-hidden="true">🔥</span> Série : {streak}
+    </p>
+    <div className="toolbar">
+      <Toggle pressed={game.isDaily} onClick={game.playDaily}>Énigme du jour n°{dayNumber(game.dailyDay)}</Toggle>
+      <Toggle pressed={!game.isDaily} onClick={game.playFree}>Partie libre</Toggle>
+      {game.newDayReady && (
+        <button type="button" onClick={game.startNewDay}>Passer à l&apos;énigme d&apos;aujourd&apos;hui</button>
+      )}
+      <span className="timer"><span aria-hidden="true">⏱️</span> {formatTime(game.elapsed)}</span>
+      {!game.done && <button type="button" className="quiet" onClick={game.reveal}>Solution</button>}
+      {!game.isDaily && <button type="button" onClick={game.restart}>Nouvelle énigme</button>}
+    </div>
   </header>
 )
 
@@ -63,13 +77,41 @@ export const Testimonies = ({title, lines, accused, onAccuse}) => (
   </section>
 )
 
-// text : la phrase de fin, ou null tant que l'affaire n'est pas résolue
-export const Victory = ({text}) => (
+// Partage le résultat : menu du téléphone, sinon copie dans le presse-papiers.
+const Share = ({text}) => {
+  const [state, setState] = useState("idle");
+  const share = async () => {
+    try {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+        await navigator.share({ text });
+      } else {
+        await navigator.clipboard.writeText(text);
+        setState("copied");
+      }
+    } catch (error) {
+      // AbortError : le joueur a refermé le menu de partage.
+      if (error.name !== "AbortError") {
+        setState("failed");
+      }
+    }
+  };
+  return (
+    <>
+      <button type="button" className="share" onClick={share}>{state === "copied" ? "Copié !" : "Partager"}</button>
+      {state === "failed" && <pre>{text}</pre>}
+    </>
+  );
+}
+
+// text : la phrase de fin, ou null tant que la partie est en cours
+export const Verdict = ({mode, game, streak, text}) => (
   <div role="status" className="status">
     {text && (
-      <section className="victory">
-        <h2>Affaire résolue&nbsp;!</h2>
+      <section className={game.won ? "victory" : "victory revealed"}>
+        <h2>{game.won ? "Affaire résolue\u00a0!" : "La solution"}</h2>
         <p>{text}</p>
+        {game.won && <p>Temps : {formatTime(game.elapsed)}. Fausses pistes : {game.mistakes}.</p>}
+        {game.won && game.isDaily && <Share key={game.dailyDay} text={shareText({ ...game, day: game.dailyDay, mode, streak })}/>}
       </section>
     )}
   </div>
