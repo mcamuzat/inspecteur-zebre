@@ -3,7 +3,7 @@
 // La solution est un trajet par suspect : paths[suspect] = [pièce à 20 h, à 21 h, ...].
 // Pour résoudre, on garde pour chaque suspect la liste des trajets encore possibles,
 // et chaque indice raye ceux qu'il exclut, jusqu'à ce qu'il n'en reste qu'un.
-import { Actor } from './actors.js'
+import { Actor, WEAPONS } from './actors.js'
 import { label, roomWords, weaponWords } from './phrases.js'
 import { randomChoice, randomInt, randomShuffle } from './random.js'
 
@@ -16,7 +16,6 @@ export const PLAN = [
   ["garage", "billard room", "chamber"],
 ];
 export const ROOMS = PLAN.flat();
-const WEAPONS = ["Gun", "Axe", "Sword", "Snake", "Knife", "Blowgun", "Poison", "String"];
 
 const POSITION = Object.fromEntries(PLAN.flatMap((row, y) => row.map((room, x) => [room, { x, y }])));
 
@@ -101,6 +100,12 @@ const TRAITS = [
   ["haveHat", "quelqu'un avec un chapeau"],
   ["haveSize", "quelqu'un qui mesure au moins 1,70 m"],
   ["isSmall", "quelqu'un qui mesure moins de 1,70 m"],
+  ["isBrown", "quelqu'un aux cheveux bruns"],
+  ["isBlond", "quelqu'un aux cheveux blonds"],
+  ["isRedhead", "quelqu'un aux cheveux roux"],
+  ["isGrey", "quelqu'un aux cheveux gris"],
+  ["isOlder", "quelqu'un de 40 ans ou plus"],
+  ["isYounger", "quelqu'un de moins de 40 ans"],
 ];
 
 const COUNTS = ["il n'y avait personne", "il y avait une seule personne"];

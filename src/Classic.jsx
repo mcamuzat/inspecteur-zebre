@@ -5,7 +5,7 @@ import {
 } from './classic.js'
 import NoteCell from './NoteCell.jsx'
 import { icon, kindLabel, label } from './phrases.js'
-import { Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
+import { Actions, Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
 import { useGame } from './useGame.js'
 
 const Suspect = ({name, options, cells, grid, index, onChange}) => (
@@ -93,6 +93,7 @@ export default function Classic(props) {
             lines={riddle.testimonies.map((t) => ({ ...t, valid: checkTestimony(t, accused, grid) }))}/>
           <Clues grid={grid} relations={riddle.relations} rooms={riddle.options[chosenKinds.indexOf("Room")]}/>
         </div>
+        <Actions game={game}/>
       </main>
     </>
   )

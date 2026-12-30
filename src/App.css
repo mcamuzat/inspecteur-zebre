@@ -91,6 +91,34 @@ nav {
   color: var(--accent);
 }
 
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Annuler, tout effacer : toujours sous la main */
+.actions {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  pointer-events: none;
+}
+
+.actions button {
+  background: var(--paper);
+  pointer-events: auto;
+}
+
+.actions button:disabled {
+  opacity: 1;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
 /* Les suspects : 5 colonnes, moins sur petit écran (voir la fin du fichier) */
 .suspects {
   display: grid;
@@ -107,7 +135,8 @@ nav {
 
 .suspect {
   display: grid;
-  align-content: start;
+  grid-row: span 4; /* fiche, lieu, arme, mobile : alignés d'un suspect à l'autre */
+  grid-template-rows: subgrid;
   gap: 0.6rem;
   padding: 0.9rem;
   border-top: 4px solid var(--accent);

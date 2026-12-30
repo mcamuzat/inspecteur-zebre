@@ -32,16 +32,27 @@ export const Header = ({mode, onMode, streak, game}) => (
   </header>
 )
 
+const HAIR = { brun: "cheveux bruns", blond: "cheveux blonds", roux: "cheveux roux", gris: "cheveux gris" };
+
 export const Description = ({name}) => {
-  let { sex, size, tatoo, hat } = Actor.people[name];
+  let { sex, size, age, hair, tatoo, hat } = Actor.people[name];
   return (
     <p className="traits">
-      <span>{sex === "man" ? "homme" : "femme"}, {(size / 100).toFixed(2).replace(".", ",")} m</span>
+      <span>{sex === "man" ? "homme" : "femme"}, {(size / 100).toFixed(2).replace(".", ",")} m, {age}&nbsp;ans</span>
+      <span className="tag">{HAIR[hair]}</span>
       {tatoo && <span className="tag">tatouage</span>}
       {hat && <span className="tag">chapeau</span>}
     </p>
   );
 }
+
+// Reste visible en bas de l'écran pendant qu'on fait défiler.
+export const Actions = ({game}) => !game.done && (game.canUndo || game.canReset) && (
+  <div className="actions">
+    <button type="button" className="quiet" onClick={game.undo} disabled={!game.canUndo}>↶ Annuler</button>
+    <button type="button" className="quiet" onClick={game.reset} disabled={!game.canReset}>Tout effacer</button>
+  </div>
+)
 
 export const NotesHelp = () => (
   <p className="hint">

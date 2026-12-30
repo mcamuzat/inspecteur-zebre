@@ -5,9 +5,10 @@ import { withSeed } from './random.js'
 
 const toGrid = (cells) => cells.map((row) => row.map((cell) => cell.value));
 
+// past : les { cells, accused } d'avant chaque coup, pour annuler (pas sauvegardés)
 // status : "playing", "won" ou "revealed" (solution affichée)
 const start = (rules, riddle) => (
-  { riddle, cells: rules.emptyCells(riddle), accused: null, elapsed: 0, mistakes: 0, status: "playing" }
+  { riddle, cells: rules.emptyCells(riddle), accused: null, elapsed: 0, mistakes: 0, status: "playing", past: [] }
 );
 
 function loadDaily(rules, day) {
@@ -22,8 +23,8 @@ function loadDaily(rules, day) {
   return { ...game, cells, accused, elapsed, mistakes, status };
 }
 
-function saveDaily(rules, { riddle, ...progress }) {
-  save(rules.id, { ...progress, clues: rules.clueTexts(riddle) });
+function saveDaily(rules, { riddle, day, cells, accused, elapsed, mistakes, status }) {
+  save(rules.id, { day, cells, accused, elapsed, mistakes, status, clues: rules.clueTexts(riddle) });
 }
 
 // rules : { id, create, emptyCells, isWon, checkClues, clueTexts }, une constante par mode
@@ -61,11 +62,37 @@ export function useGame(rules, { mode, onWin }) {
     // Une fausse piste : un indice qui vient de passer au rouge.
     let mistakes = game.mistakes + after.filter((valid, i) => valid === false && before[i] !== false).length;
     let won = rules.isWon(game.riddle, accused, grid);
-    update({ cells, accused, mistakes, status: won ? "won" : "playing" });
+    let past = [...game.past, { cells: game.cells, accused: game.accused }];
+    update({ cells, accused, mistakes, past, status: won ? "won" : "playing" });
     if (won && kind === "daily") {
       onWin(game.day);
     }
   };
+
+  // Annuler ne retire pas les fausses pistes déjà comptées.
+  const undo = () => {
+    if (playing && game.past.length > 0) {
+      update({ ...game.past.at(-1), past: game.past.slice(0, -1) });
+    }
+  };
+
+  // Ctrl+Z (ou Cmd+Z), dans le mode affiché seulement.
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const empty = rules.emptyCells(game.riddle);
+  const canReset = game.accused !== null || JSON.stringify(game.cells) !== JSON.stringify(empty);
 
   const reveal = () => {
     let warning = kind === "daily" ? " Cette énigme ne comptera pas pour ta série." : "";
@@ -87,6 +114,10 @@ export function useGame(rules, { mode, onWin }) {
     newDayReady: daily.day !== today,
     setCells: (cells) => play(cells, game.accused),
     accuse: (accused) => play(game.cells, accused),
+    undo,
+    canUndo: game.past.length > 0,
+    reset: () => play(empty, null), // un coup comme un autre : il s'annule aussi
+    canReset,
     reveal,
     restart,
     playDaily: () => setKind("daily"),

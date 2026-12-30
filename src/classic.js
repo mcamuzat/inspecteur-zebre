@@ -1,5 +1,5 @@
 // Mode « L'enquête » : tirer une énigme et vérifier la grille du joueur.
-import { Actor } from './actors.js'
+import { Actor, WEAPONS } from './actors.js'
 import { confession, label, sentence, testimony } from './phrases.js'
 import { randomChoice, randomFloat, randomInt, randomShuffle } from './random.js'
 
@@ -14,7 +14,7 @@ function setDifference(setA, setB) {
 // Nombre de suspects : au plus 5, car il n'y a que 5 mobiles dans kinds_dict.
 const SUSPECTS = 5;
 
-// Chance d'essayer d'abord un trait (homme/femme, tatouage, chapeau, taille, intérieur)
+// Chance d'essayer d'abord un trait (homme/femme, cheveux, âge, taille, chapeau, intérieur...)
 // comme prochain indice ; plus c'est haut, plus il y en a dans l'énigme.
 const TRAIT_CHANCE = 0.4;
 
@@ -357,18 +357,9 @@ function updateRanges(relations, ranges) {
 }
 
 let kinds_dict = {
-  "Name": [
-      "red", "grey", "oliver", "pink", "brown",
-      "black", "canary" 
-  ],
-  "Room": [
-      "kitchen", "saloon", "balcony", "chamber", "home-cinema",
-      "pool", "billard room", "train", "garage"
-  ],
-  "Weapon": [
-      "Gun", "Axe", "Sword", "Snake", "Knife",
-      "Blowgun", "Poison", "String"
-  ],
+  "Name": Object.keys(Actor.people),
+  "Room": Object.keys(Actor.room),
+  "Weapon": WEAPONS,
   "Motivation": [
       "robbing", "money", "love", "hate", "blackmail"
   ],

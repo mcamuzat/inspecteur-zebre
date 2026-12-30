@@ -4,7 +4,7 @@ import {
 } from './evening.js'
 import NoteCell from './NoteCell.jsx'
 import { icon, label } from './phrases.js'
-import { Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
+import { Actions, Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
 import { useGame } from './useGame.js'
 
 // cells[suspect][heure] = { value, out } : la pièce choisie ("" si le joueur hésite encore)
@@ -123,6 +123,7 @@ export default function Evening(props) {
             </ul>
           </section>
         </div>
+        <Actions game={game}/>
       </main>
     </>
   )

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Actor, WEAPONS } from '../src/actors.js'
 import * as classic from '../src/classic.js'
 import { NO_STREAK, addWin, currentStreak, dayKey, dayNumber, formatTime, shareText } from '../src/daily.js'
 import { isEveningWon, newEvening } from '../src/evening.js'
+import { icon, label, roomWords, weaponWords } from '../src/phrases.js'
 import { withSeed } from '../src/random.js'
 
 const days = Array.from({ length: 20 }, (_, i) => dayKey(new Date(2026, 11, 30 + i)));
@@ -56,4 +58,17 @@ test("partage", () => {
     "⏱️ 7 min 42 · 🟥🟥🟩 · 🔥 5",
     "https://mcamuzat.github.io/inspecteur-zebre/",
   ].join("\n"));
+});
+
+test("chaque lieu et chaque arme a son nom, sa phrase et son dessin", () => {
+  let icons = new Set();
+  let check = (kind, values, words) => values.forEach((value) => {
+    assert.ok(words(value).the);
+    assert.notEqual(icon(kind, value), label(kind, value));
+    icons.add(icon(kind, value));
+  });
+  check("Room", Object.keys(Actor.room), roomWords);
+  check("Weapon", WEAPONS, weaponWords);
+  assert.equal(icons.size, Object.keys(Actor.room).length + WEAPONS.length);
+  assert.equal(label("Room", "home-cinema"), "Home cinéma");
 });

@@ -31,6 +31,12 @@ const WORDS = {
     "billard room": room("salle de billard", "dans la salle de billard"),
     "train": room("train", "dans le train"),
     "garage": room("garage", "dans le garage"),
+    "library": room("bibliothèque", "dans la bibliothèque"),
+    "cellar": room("cave", "dans la cave"),
+    "attic": room("grenier", "dans le grenier"),
+    "bathroom": room("salle de bains", "dans la salle de bains"),
+    "garden": room("jardin", "dans le jardin"),
+    "terrace": room("terrasse", "sur la terrasse"),
   },
   Weapon: {
     "Gun": weapon("pistolet", "le pistolet"),
@@ -41,6 +47,12 @@ const WORDS = {
     "Blowgun": weapon("sarbacane", "la sarbacane"),
     "Poison": weapon("poison", "le poison"),
     "String": weapon("corde", "la corde"),
+    "Hammer": weapon("marteau", "le marteau"),
+    "Bow": weapon("arc", "l'arc"),
+    "Bomb": weapon("bombe", "la bombe"),
+    "Candlestick": weapon("chandelier", "le chandelier"),
+    "Wrench": weapon("clé anglaise", "la clé anglaise"),
+    "Syringe": weapon("seringue", "la seringue"),
   },
   Motivation: {
     "robbing": motive("vol", "pour commettre un vol"),
@@ -56,10 +68,12 @@ const ICONS = {
   Room: {
     "kitchen": "🍳", "saloon": "🛋️", "balcony": "🪴", "chamber": "🛏️", "home-cinema": "🎬",
     "pool": "🏊", "billard room": "🎱", "train": "🚂", "garage": "🚗",
+    "library": "📚", "cellar": "🍷", "attic": "🕸️", "bathroom": "🛁", "garden": "🌳", "terrace": "⛱️",
   },
   Weapon: {
     "Gun": "🔫", "Axe": "🪓", "Sword": "⚔️", "Snake": "🐍", "Knife": "🔪",
     "Blowgun": "🎯", "Poison": "☠️", "String": "🪢",
+    "Hammer": "🔨", "Bow": "🏹", "Bomb": "💣", "Candlestick": "🕯️", "Wrench": "🔧", "Syringe": "💉",
   },
   Motivation: { "robbing": "💎", "money": "💰", "love": "❤️", "hate": "😡", "blackmail": "✉️" },
 };
@@ -78,7 +92,7 @@ function word({ kind, value }) {
   return { label: name, who: name, is: `est ${name}`, isNot: `n'est pas ${name}` };
 }
 
-export const label = (kind, value) => word({ kind, value }).label;
+export const label = (kind, value) => capitalize(word({ kind, value }).label);
 
 const who = (x) => word(x).who;
 const is = (x) => word(x).is;
@@ -103,6 +117,12 @@ const SENTENCES = {
   haveHat: (a) => `${who(a)} porte un chapeau`,
   haveSize: (a) => `${who(a)} mesure au moins 1,70 m`,
   isSmall: (a) => `${who(a)} mesure moins de 1,70 m`,
+  isBrown: (a) => `${who(a)} a les cheveux bruns`,
+  isBlond: (a) => `${who(a)} a les cheveux blonds`,
+  isRedhead: (a) => `${who(a)} a les cheveux roux`,
+  isGrey: (a) => `${who(a)} a les cheveux gris`,
+  isOlder: (a) => `${who(a)} a 40 ans ou plus`,
+  isYounger: (a) => `${who(a)} a moins de 40 ans`,
   isInside: (a) => `${who(a)} était à l'intérieur`,
 };
 
