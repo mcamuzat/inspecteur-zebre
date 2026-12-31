@@ -3,6 +3,7 @@ import { Actor } from './actors.js'
 import {
   checkRelation, checkTestimony, chosenKinds, emptyCells, isWon, newRiddle, verdict,
 } from './classic.js'
+import { Dna, Fingerprint } from './Forensics.jsx'
 import NoteCell from './NoteCell.jsx'
 import { icon, kindLabel, label } from './phrases.js'
 import { Actions, Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
@@ -13,6 +14,10 @@ const Suspect = ({name, options, cells, grid, index, onChange}) => (
     <div>
       <h2>{label("Name", name)}</h2>
       <Description name={name}/>
+      <div className="forensics">
+        <Fingerprint name={name} title={`Empreinte de ${label("Name", name)}`}/>
+        <Dna name={name} title={`ADN de ${label("Name", name)}`}/>
+      </div>
     </div>
     {chosenKinds.map((kind, y) => kind !== "Name" && (
       <div key={kind}>
@@ -41,6 +46,12 @@ const Legend = ({options}) => (
   </section>
 )
 
+// Une trace à comparer avec les fiches des suspects
+const Trace = ({text, kind, person}) => {
+  let Drawing = kind === "Weapon" ? Fingerprint : Dna;
+  return <span className="trace">{text} : <Drawing name={person} title={text}/></span>;
+}
+
 const Clues = ({grid, relations, rooms}) => {
   let outside = rooms.filter((x) => !Actor.room[x].inside);
   return (
@@ -51,9 +62,14 @@ const Clues = ({grid, relations, rooms}) => {
       )}
       <ul className="clues">
         {relations.map((relation, i) => (
-          <Clue key={i} valid={checkRelation(relation, grid)}>{relation[3]}</Clue>
+          <Clue key={i} valid={checkRelation(relation, grid)}>
+            {relation[4] ? <Trace text={relation[3]} {...relation[4]}/> : relation[3]}
+          </Clue>
         ))}
       </ul>
+      {relations.some(({ 3: text }) => text.includes("connaît")) && (
+        <p className="hint">Personne ne se « connaît » soi-même : ce sont toujours deux suspects différents.</p>
+      )}
     </section>
   );
 }

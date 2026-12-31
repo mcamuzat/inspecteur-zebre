@@ -1,6 +1,6 @@
 // Mode « L'enquête » : tirer une énigme et vérifier la grille du joueur.
 import { Actor, WEAPONS } from './actors.js'
-import { confession, label, sentence, testimony } from './phrases.js'
+import { confession, label, sentence, testimony, traceText } from './phrases.js'
 import { randomChoice, randomFloat, randomInt, randomShuffle } from './random.js'
 
 function setDifference(setA, setB) {
@@ -17,6 +17,14 @@ const SUSPECTS = 5;
 // Chance d'essayer d'abord un trait (homme/femme, cheveux, âge, taille, chapeau, intérieur...)
 // comme prochain indice ; plus c'est haut, plus il y en a dans l'énigme.
 const TRAIT_CHANCE = 0.4;
+
+// Premier jour avec les traces (empreintes, ADN) et les « X connaît Y ». Les énigmes
+// du jour d'avant restent tirées comme avant.
+export const TRACES_FROM = "2027-01-01";
+
+// Nombre de « X connaît la personne qui... » proposés au départ ; ceux dont la déduction
+// peut se passer sont enlevés ensuite. Plus c'est haut, plus il en reste.
+const KNOWS = 4;
 
 // Les types d'indices. test reçoit les colonnes (les suspects) des valeurs citées :
 // a === b veut dire « c'est la même personne ».
@@ -56,11 +64,13 @@ function randomFact([i, j], table) {
 
 // table[catégorie][suspect] est la solution. On ajoute des faits vrais, un par un,
 // jusqu'à ce que la déduction remplisse la grille. Le meilleur de plusieurs essais est gardé.
-function generateClues(table, tries = 10) {
+// known : ce que le joueur sait déjà par ailleurs (les traces et les « connaît »).
+function generateClues(table, known = [], tries = 10) {
     let best = null;
     for (let i = 0; i < tries; ++i) {
         let relations = [];
         let ranges = generateRange(table);
+        while (updateRanges(known, ranges));
         let state = isSolved(ranges);
         while (!state.solved) {
             let cell = randomChoice(state.needs_clarification);
@@ -74,7 +84,7 @@ function generateClues(table, tries = 10) {
                 continue;
             }
             relations.push(relation);
-            while (updateRanges(relations, ranges));
+            while (updateRanges([...known, ...relations], ranges));
             state = isSolved(ranges);
         }
         if (best === null || relations.length < best.length) {
@@ -136,6 +146,38 @@ function deduce(relations, table) {
     return impossible ? "contradiction" : solved ? "solved" : "stuck";
 }
 
+// Une empreinte sur une arme, un ADN dans un lieu, ou les deux (chez deux suspects).
+// Un indice comme « c'est la même personne », avec en plus la personne à dessiner.
+function generateTraces(table, { items }) {
+    let name_row = chosenKinds.indexOf("Name");
+    // Une trace sur ce que cite le menteur le trahirait tout de suite.
+    let told = items.map(x => x.value);
+    let kinds = randomChoice([["Weapon"], ["Room"], ["Weapon", "Room"]]);
+    let taken = [];
+    return kinds.map(kind => {
+        let row = chosenKinds.indexOf(kind);
+        let col = randomChoice(table[row].map((_, col) => col)
+            .filter(col => !taken.includes(col) && !told.includes(table[row][col])));
+        taken.push(col);
+        let value = table[row][col], person = table[name_row][col];
+        return [[row, name_row], [value, person], SAME, traceText({ kind, value }), { kind, person }];
+    });
+}
+
+// « Ruby connaît la personne qui avait la hache » : ce n'est donc pas Ruby.
+function generateKnows(table) {
+    let relations = [];
+    while (relations.length < KNOWS) {
+        let [i, i2] = randomShuffle(chosenKinds.map((_, row) => row));
+        let [j, j2] = randomShuffle(table[i].map((_, col) => col));
+        let relation = makeRelation([[i, j], [i2, j2]], DIFFERENT, "knows", table);
+        if (!relations.some(old => old[3] === relation[3])) {
+            relations.push(relation);
+        }
+    }
+    return relations;
+}
+
 // On suppose tour à tour que chaque suspect ment : la bonne hypothèse doit donner
 // toute la grille, les autres doivent mener à une contradiction.
 function isSolvable(relations, testimonies, culpritName, table) {
@@ -147,14 +189,15 @@ function isSolvable(relations, testimonies, culpritName, table) {
 }
 
 // Enlève un à un les indices dont la déduction peut se passer. Les traits sont
-// essayés en dernier, pour en garder le plus possible.
-function removeUselessRelations(relations, testimonies, culpritName, table) {
-    let isTrait = (relation) => typeof relation[2] !== "function";
-    let candidates = randomShuffle(relations).sort((a, b) => isTrait(a) - isTrait(b));
+// essayés en dernier, pour en garder le plus possible. Les traces (known) restent toujours.
+function removeUselessRelations(relations, testimonies, culpritName, table, known = []) {
+    // Les « connaît » passent encore après les traits : sinon il n'en resterait presque jamais.
+    let rank = ([, , test]) => (test === DIFFERENT ? 2 : typeof test !== "function" ? 1 : 0);
+    let candidates = randomShuffle(relations).sort((a, b) => rank(a) - rank(b));
     let kept = relations;
     candidates.forEach(candidate => {
         let without = kept.filter(relation => relation !== candidate);
-        if (isSolvable(without, testimonies, culpritName, table)) {
+        if (isSolvable([...known, ...without], testimonies, culpritName, table)) {
             kept = without;
         }
     });
@@ -368,7 +411,8 @@ let kinds = Array.from(Object.keys(kinds_dict));
 export const chosenKinds = kinds.slice(0, 4);
 
 // Tire une nouvelle énigme : table[catégorie][suspect] est la solution.
-export function newRiddle() {
+// day : le jour de l'énigme du jour, rien pour une partie libre.
+export function newRiddle(day = null) {
   let byLabel = (kind) => (a, b) => label(kind, a).localeCompare(label(kind, b), "fr"); // « fr » : même ordre chez tout le monde
   let table = chosenKinds.map((kind) => randomShuffle(kinds_dict[kind]).slice(0, SUSPECTS));
   let name_row = chosenKinds.indexOf("Name");
@@ -376,7 +420,11 @@ export function newRiddle() {
   let names = table[name_row];
   let culprit = randomInt(0, names.length - 1);
   let testimonies = generateTestimonies(table, culprit);
-  let relations = removeUselessRelations(generateClues(table), testimonies, names[culprit], table);
+  let withTraces = day === null || day >= TRACES_FROM;
+  let traces = withTraces ? generateTraces(table, testimonies[culprit]) : [];
+  let knows = withTraces ? generateKnows(table) : [];
+  let clues = [...knows, ...generateClues(table, [...traces, ...knows])];
+  let relations = [...traces, ...removeUselessRelations(clues, testimonies, names[culprit], table, traces)];
   return {
     relations,
     testimonies,

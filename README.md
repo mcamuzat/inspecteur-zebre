@@ -4,6 +4,7 @@ Un jeu de déduction inspiré du *Zebra Puzzle*, avec un menteur en plus.
 On y joue ici : https://mcamuzat.github.io/inspecteur-zebre/
 
 - **L'enquête** : retrouver le lieu, l'arme et le mobile de chaque suspect.
+  Une empreinte sur une arme ou un ADN dans un lieu se compare avec les fiches.
 - **Soirée mortelle** : retrouver où était chacun, heure par heure.
 
 Chaque mode a son énigme du jour, la même pour tout le monde. En résoudre au

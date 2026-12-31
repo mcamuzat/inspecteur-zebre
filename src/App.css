@@ -478,6 +478,53 @@ button:disabled {
   font-size: 0.8rem;
 }
 
+/* Empreinte et ADN : même taille sur la fiche et dans l'indice, pour comparer */
+.forensics {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: auto; /* en bas de la fiche : alignés d'un suspect à l'autre */
+  padding-top: 0.5rem;
+}
+
+.suspect > :first-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.clues li:has(.trace)::before {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.fingerprint,
+.dna {
+  height: 5rem;
+}
+
+.fingerprint path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dna {
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.dna rect {
+  fill: var(--ink);
+}
+
+.trace {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
 @media (max-width: 960px) {
   .suspects {
     grid-template-columns: repeat(3, minmax(0, 1fr));

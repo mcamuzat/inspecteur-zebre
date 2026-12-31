@@ -12,7 +12,7 @@ const start = (rules, riddle) => (
 );
 
 function loadDaily(rules, day) {
-  let riddle = withSeed(`${day}:${rules.id}`, rules.create);
+  let riddle = withSeed(`${day}:${rules.id}`, () => rules.create(day));
   let game = { ...start(rules, riddle), day };
   let saved = load(rules.id);
   // Les indices sont comparés aussi : une mise à jour du générateur change l'énigme.

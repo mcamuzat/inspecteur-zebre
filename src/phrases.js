@@ -106,6 +106,9 @@ const SENTENCES = {
   same: (a, b) => { const [s, p] = nameFirst(a, b); return `${who(s)} ${is(p)}`; },
   different: (a, b) => { const [s, p] = nameFirst(a, b); return `${who(s)} ${isNot(p)}`; },
 
+  // Personne ne « connaît » soi-même : une autre façon de dire different.
+  knows: (a, b) => { const [s, p] = nameFirst(a, b); return `${who(s)} connaît ${who(p)}`; },
+
   // a est le sujet commun
   oneOf: (a, b, c) => `soit ${who(a)} ${is(b)}, soit ${who(a)} ${is(c)}, mais pas les deux`,
   anyOf: (a, b, c) => `${who(a)} ${is(b)} ou ${is(c)}, ou les deux`,
@@ -127,6 +130,11 @@ const SENTENCES = {
 };
 
 export const sentence = (type, items) => `${capitalize(SENTENCES[type](...items))}.`;
+
+// « Empreinte relevée sur la hache », « ADN retrouvé dans la cuisine » ; l'image suit.
+export const traceText = ({ kind, value }) => (kind === "Weapon"
+  ? `Empreinte relevée sur ${weaponWords(value).the}`
+  : `ADN retrouvé ${word({ kind, value }).seen}`);
 
 // « J'ai vu la personne avec la hache dans le home cinéma. »
 export function testimony(person, seen) {
