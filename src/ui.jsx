@@ -10,7 +10,7 @@ const Toggle = ({pressed, onClick, children}) => (
 
 export const Header = ({mode, onMode, streak, game}) => (
   <header>
-    <h1><span aria-hidden="true">🦓</span> Inspecteur Zèbre</h1>
+    <h1><img className="logo" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" /> Inspecteur Zèbre</h1>
     <nav aria-label="Mode de jeu">
       {Object.entries(MODES).map(([id, name]) => (
         <Toggle key={id} pressed={id === mode} onClick={() => onMode(id)}>{name}</Toggle>
