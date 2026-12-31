@@ -6,9 +6,10 @@ import { withSeed } from './random.js'
 const toGrid = (cells) => cells.map((row) => row.map((cell) => cell.value));
 
 // past : les { cells, accused } d'avant chaque coup, pour annuler (pas sauvegardés)
-// status : "playing", "won" ou "revealed" (solution affichée)
+// drawn : les cartes déjà prises (mode « Le flair » seulement)
+// status : "playing", "won", "lost" (mauvaise accusation) ou "revealed" (solution affichée)
 const start = (rules, riddle) => (
-  { riddle, cells: rules.emptyCells(riddle), accused: null, elapsed: 0, mistakes: 0, status: "playing", past: [] }
+  { riddle, cells: rules.emptyCells(riddle), accused: null, elapsed: 0, mistakes: 0, status: "playing", past: [], drawn: [] }
 );
 
 function loadDaily(rules, day) {
@@ -19,12 +20,12 @@ function loadDaily(rules, day) {
   if (saved?.day !== day || JSON.stringify(saved.clues) !== JSON.stringify(rules.clueTexts(riddle))) {
     return game;
   }
-  let { cells, accused, elapsed, mistakes, status } = saved;
-  return { ...game, cells, accused, elapsed, mistakes, status };
+  let { cells, accused, elapsed, mistakes, status, drawn = [] } = saved;
+  return { ...game, cells, accused, elapsed, mistakes, status, drawn };
 }
 
-function saveDaily(rules, { riddle, day, cells, accused, elapsed, mistakes, status }) {
-  save(rules.id, { day, cells, accused, elapsed, mistakes, status, clues: rules.clueTexts(riddle) });
+function saveDaily(rules, { riddle, day, cells, accused, elapsed, mistakes, status, drawn }) {
+  save(rules.id, { day, cells, accused, elapsed, mistakes, status, drawn, clues: rules.clueTexts(riddle) });
 }
 
 // rules : { id, create, emptyCells, isWon, checkClues, clueTexts }, une constante par mode
@@ -94,11 +95,37 @@ export function useGame(rules, { mode, onWin }) {
   const empty = rules.emptyCells(game.riddle);
   const canReset = game.accused !== null || JSON.stringify(game.cells) !== JSON.stringify(empty);
 
+  const showSolution = (status) => {
+    let { grid, accused } = game.riddle.solution;
+    update({ cells: grid.map((row) => row.map((value) => ({ value, out: [] }))), accused, status });
+  };
+
   const reveal = () => {
     let warning = kind === "daily" ? " Cette énigme ne comptera pas pour ta série." : "";
     if (window.confirm(`Afficher la solution ?${warning}`)) {
-      let { grid, accused } = game.riddle.solution;
-      update({ cells: grid.map((row) => row.map((value) => ({ value, out: [] }))), accused, status: "revealed" });
+      showSolution("revealed");
+    }
+  };
+
+  // Prendre une carte ne s'annule pas : on a vu ce qu'elle dit.
+  const draw = (card) => {
+    if (playing && !game.drawn.includes(card)) {
+      update({ drawn: [...game.drawn, card] });
+    }
+  };
+
+  // L'accusation finale : un seul essai.
+  const conclude = (right) => {
+    if (!playing) {
+      return;
+    }
+    if (!right) {
+      showSolution("lost");
+      return;
+    }
+    update({ status: "won" });
+    if (kind === "daily") {
+      onWin(game.day);
     }
   };
 
@@ -118,6 +145,8 @@ export function useGame(rules, { mode, onWin }) {
     canUndo: game.past.length > 0,
     reset: () => play(empty, null), // un coup comme un autre : il s'annule aussi
     canReset,
+    draw,
+    conclude,
     reveal,
     restart,
     playDaily: () => setKind("daily"),

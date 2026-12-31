@@ -6,6 +6,7 @@ import * as classic from '../src/classic.js'
 import { NO_STREAK, addWin, currentStreak, dayKey, dayNumber, formatTime, shareText } from '../src/daily.js'
 import { dna, fingerprint } from '../src/forensics.js'
 import { isEveningWon, newEvening } from '../src/evening.js'
+import { accusation, isEnough, isRight, newFlair, starsFor } from '../src/flair.js'
 import { icon, label, roomWords, weaponWords } from '../src/phrases.js'
 import { withSeed } from '../src/random.js'
 
@@ -14,6 +15,7 @@ const days = Array.from({ length: 20 }, (_, i) => dayKey(new Date(2026, 11, 30 +
 const modes = {
   classic: { create: classic.newRiddle, isWon: (r, accused, grid) => classic.isWon(r, grid, accused) },
   evening: { create: newEvening, isWon: isEveningWon },
+  flair: { create: newFlair, isWon: isRight },
 };
 
 for (const [id, { create, isWon }] of Object.entries(modes)) {
@@ -40,6 +42,7 @@ test("les énigmes d'avant les traces n'ont pas changé", () => {
     .update(JSON.stringify(withSeed(`${day}:classic`, () => classic.newRiddle(day)))).digest("hex").slice(0, 16);
   assert.equal(hash("2026-12-30"), "481dbca7fcad871f");
   assert.equal(hash("2026-12-31"), "d914373277f0d355");
+  assert.equal(hash("2027-01-01"), "2cfde6ac7331d731"); // la première avec les traces
 });
 
 test("traces : une ou deux, vraies, chez des suspects différents, sans trahir le menteur", () => {
@@ -72,6 +75,33 @@ test("chaque suspect a son empreinte et son ADN", () => {
   }));
 });
 
+test("flair : les cartes sont vraies, suffisent, et le score se juge", () => {
+  for (let i = 0; i < 15; ++i) {
+    let { cards, testimonies, solution, par } = withSeed(`flair ${i}`, newFlair);
+    let table = solution.grid, culprit = table[0].indexOf(solution.accused);
+    cards.forEach(({ relation }) => assert.equal(classic.checkRelation(relation, table), true));
+    assert.ok(isEnough(cards, { table, culprit, testimonies }));
+    assert.ok(!isEnough([], { table, culprit, testimonies }));
+    assert.ok(par.best < par.average);
+    assert.equal(starsFor(par.best, par), 3);
+    assert.equal(starsFor(par.average, par), 2);
+    assert.equal(starsFor(par.average + 1, par), 1);
+  }
+});
+
+test("flair : seule la fiche de l'accusé compte", () => {
+  let riddle = withSeed("fiche", newFlair);
+  let { grid, accused } = riddle.solution, col = grid[0].indexOf(accused);
+  let only = grid.map((row, y) => row.map((value, x) => (y === 0 || x === col ? value : "")));
+  assert.ok(isRight(riddle, accused, only));
+  assert.equal(accusation(null, only), null);
+  let other = grid[0].find((name) => name !== accused);
+  assert.equal(accusation(other, only), null);
+  assert.ok(!isRight(riddle, other, grid));
+  let wrong = only.map((row, y) => (y === 1 ? row.map((v, x) => (x === col ? grid[1][(col + 1) % 5] : v)) : row));
+  assert.ok(!isRight(riddle, accused, wrong));
+});
+
 test("numéro du jour", () => {
   assert.equal(dayNumber("2026-12-30"), 1);
   assert.equal(dayNumber("2027-01-01"), 3);
@@ -97,6 +127,11 @@ test("partage", () => {
     "⏱️ 7 min 42 · 🟥🟥🟩 · 🔥 5",
     "https://mcamuzat.github.io/inspecteur-zebre/",
   ].join("\n"));
+});
+
+test("partage du flair : le score remplace le temps", () => {
+  assert.equal(shareText({ day: "2027-01-10", mode: "flair", elapsed: 462, mistakes: 0, streak: 5, result: "🔎 9 points ⭐⭐⭐" }).split("\n")[1],
+    "🔎 9 points ⭐⭐⭐ · 🔥 5");
 });
 
 test("chaque lieu et chaque arme a son nom, sa phrase et son dessin", () => {

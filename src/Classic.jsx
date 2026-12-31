@@ -9,7 +9,7 @@ import { icon, kindLabel, label } from './phrases.js'
 import { Actions, Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
 import { useGame } from './useGame.js'
 
-const Suspect = ({name, options, cells, grid, index, onChange}) => (
+export const Suspect = ({name, options, cells, grid, index, onChange}) => (
   <section className="suspect">
     <div>
       <h2>{label("Name", name)}</h2>
@@ -32,7 +32,7 @@ const Suspect = ({name, options, cells, grid, index, onChange}) => (
 )
 
 // Ce que veut dire chaque dessin
-const Legend = ({options}) => (
+export const Legend = ({options}) => (
   <section className="panel legend">
     <NotesHelp/>
     <dl>
@@ -47,7 +47,7 @@ const Legend = ({options}) => (
 )
 
 // Une trace à comparer avec les fiches des suspects
-const Trace = ({text, kind, person}) => {
+export const Trace = ({text, kind, person}) => {
   let Drawing = kind === "Weapon" ? Fingerprint : Dna;
   return <span className="trace">{text} : <Drawing name={person} title={text}/></span>;
 }

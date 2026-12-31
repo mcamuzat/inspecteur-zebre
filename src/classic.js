@@ -28,7 +28,7 @@ const KNOWS = 4;
 
 // Les types d'indices. test reçoit les colonnes (les suspects) des valeurs citées :
 // a === b veut dire « c'est la même personne ».
-const RULES = [
+export const RULES = [
     { type: "same", size: 2, test: (a, b) => a === b },
     { type: "different", size: 2, test: (a, b) => a !== b },
     { type: "oneOf", size: 3, test: (a, b, c) => (a === b) !== (a === c) },
@@ -37,13 +37,13 @@ const RULES = [
 ];
 
 // Un indice : [lignes, valeurs, test ou nom du trait, phrase]
-function makeRelation(cells, test, type, table) {
+export function makeRelation(cells, test, type, table) {
     let items = cells.map(([i, j]) => ({ kind: chosenKinds[i], value: table[i][j] }));
     return [cells.map(([i]) => i), items.map(x => x.value), test, sentence(type, items)];
 }
 
 // Un trait vrai de la personne en [i, j]. « Red est un homme » est déjà sur sa fiche.
-function randomTrait([i, j], table) {
+export function randomTrait([i, j], table) {
     let traits = Object.keys(Actor.question).filter(trait => {
         let { line, lambda } = Actor.question[trait];
         return line !== chosenKinds[i] && lambda(table[chosenKinds.indexOf(line)][j], Actor);
@@ -94,8 +94,8 @@ function generateClues(table, known = [], tries = 10) {
     return best;
 }
 
-const SAME = (j1, j2) => j1 === j2;
-const DIFFERENT = (j1, j2) => j1 !== j2;
+export const SAME = (j1, j2) => j1 === j2;
+export const DIFFERENT = (j1, j2) => j1 !== j2;
 
 // Chaque suspect dit avoir vu quelqu'un quelque part, ou avec une arme.
 // Le coupable ment, les autres disent la vérité.
@@ -125,7 +125,7 @@ function generateTestimonies(table, culprit) {
 }
 
 // Un témoignage vu comme un indice : « même personne », ou l'inverse s'il est faux.
-function testimonyRelation({ items }, isLie) {
+export function testimonyRelation({ items }, isLie) {
     return [
         items.map(x => chosenKinds.indexOf(x.kind)),
         items.map(x => x.value),
@@ -133,17 +133,19 @@ function testimonyRelation({ items }, isLie) {
     ];
 }
 
-// Déduit tout ce qu'on peut des indices : "solved", "contradiction" ou "stuck".
-function deduce(relations, table) {
+// Déduit tout ce qu'on peut des indices. status : "solved", "contradiction" ou "stuck" ;
+// ranges[catégorie][suspect] : les valeurs encore possibles.
+export function deduce(relations, table) {
     let ranges = generateRange(table);
-    while (updateRanges(relations, ranges));
+    // Une case vide le restera : inutile de continuer.
+    while (updateRanges(relations, ranges) && ranges.every(row => row.every(set => set.size > 0)));
     let { solved, no_solutions } = isSolved(ranges);
     let impossible = no_solutions || ranges.some((row, i) => {
         let placed = row.filter(set => set.size === 1).map(set => [...set][0]);
         return new Set(placed).size !== placed.length
             || table[i].some(value => !row.some(set => set.has(value)));
     });
-    return impossible ? "contradiction" : solved ? "solved" : "stuck";
+    return { status: impossible ? "contradiction" : solved ? "solved" : "stuck", ranges };
 }
 
 // Une empreinte sur une arme, un ADN dans un lieu, ou les deux (chez deux suspects).
@@ -184,7 +186,7 @@ function isSolvable(relations, testimonies, culpritName, table) {
     return testimonies.every(({ name }) => {
         let spoken = testimonies.map(t => testimonyRelation(t, t.name === name));
         let expected = name === culpritName ? "solved" : "contradiction";
-        return deduce([...spoken, ...relations], table) === expected;
+        return deduce([...spoken, ...relations], table).status === expected;
     });
 }
 
@@ -410,9 +412,8 @@ let kinds_dict = {
 let kinds = Array.from(Object.keys(kinds_dict));
 export const chosenKinds = kinds.slice(0, 4);
 
-// Tire une nouvelle énigme : table[catégorie][suspect] est la solution.
-// day : le jour de l'énigme du jour, rien pour une partie libre.
-export function newRiddle(day = null) {
+// Une affaire, sans ses indices : table[catégorie][suspect] est la solution.
+export function drawCase() {
   let byLabel = (kind) => (a, b) => label(kind, a).localeCompare(label(kind, b), "fr"); // « fr » : même ordre chez tout le monde
   let table = chosenKinds.map((kind) => randomShuffle(kinds_dict[kind]).slice(0, SUSPECTS));
   let name_row = chosenKinds.indexOf("Name");
@@ -420,18 +421,20 @@ export function newRiddle(day = null) {
   let names = table[name_row];
   let culprit = randomInt(0, names.length - 1);
   let testimonies = generateTestimonies(table, culprit);
+  // Triées par ordre alphabétique : dans l'ordre d'origine, elles donneraient la solution.
+  let options = table.map((row, y) => row.slice().sort(byLabel(chosenKinds[y])));
+  return { table, culprit, testimonies, options, solution: { grid: table, accused: names[culprit] } };
+}
+
+// Tire une nouvelle énigme. day : le jour de l'énigme du jour, rien pour une partie libre.
+export function newRiddle(day = null) {
+  let { table, culprit, testimonies, options, solution } = drawCase();
   let withTraces = day === null || day >= TRACES_FROM;
   let traces = withTraces ? generateTraces(table, testimonies[culprit]) : [];
   let knows = withTraces ? generateKnows(table) : [];
   let clues = [...knows, ...generateClues(table, [...traces, ...knows])];
-  let relations = [...traces, ...removeUselessRelations(clues, testimonies, names[culprit], table, traces)];
-  return {
-    relations,
-    testimonies,
-    solution: { grid: table, accused: names[culprit] },
-    // Triées par ordre alphabétique : dans l'ordre d'origine, elles donneraient la solution.
-    options: table.map((row, y) => row.slice().sort(byLabel(chosenKinds[y]))),
-  };
+  let relations = [...traces, ...removeUselessRelations(clues, testimonies, solution.accused, table, traces)];
+  return { relations, testimonies, solution, options };
 }
 
 // cells[catégorie][suspect] = { value, out } : le choix du joueur ("" s'il hésite encore)

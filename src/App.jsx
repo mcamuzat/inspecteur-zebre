@@ -3,10 +3,15 @@ import './App.css'
 import Classic from './Classic.jsx'
 import { NO_STREAK, addWin, currentStreak, dayKey, load, save } from './daily.js'
 import Evening from './Evening.jsx'
+import Flair from './Flair.jsx'
 
-// Les deux modes restent montés : on peut passer de l'un à l'autre sans perdre sa partie.
+const SCREENS = { classic: Classic, evening: Evening, flair: Flair };
+
+// Un mode déjà ouvert reste monté : on peut passer de l'un à l'autre sans perdre sa partie.
+// Les autres attendent, car tirer une énigme prend du temps.
 export default function App() {
   const [mode, setMode] = useState("classic");
+  const [opened, setOpened] = useState(["classic"]);
   const [streak, setStreak] = useState(() => load("streak") ?? NO_STREAK);
 
   const onWin = (day) => {
@@ -15,11 +20,18 @@ export default function App() {
     save("streak", next);
   };
 
-  const props = { mode, onMode: setMode, streak: currentStreak(streak, dayKey()), onWin };
+  const onMode = (next) => {
+    setMode(next);
+    setOpened((old) => (old.includes(next) ? old : [...old, next]));
+  };
+
+  const props = { mode, onMode, streak: currentStreak(streak, dayKey()), onWin };
   return (
     <>
-      <div hidden={mode !== "classic"}><Classic {...props}/></div>
-      <div hidden={mode !== "evening"}><Evening {...props}/></div>
+      {opened.map((id) => {
+        let Screen = SCREENS[id];
+        return <div key={id} hidden={mode !== id}><Screen {...props}/></div>;
+      })}
     </>
   )
 }

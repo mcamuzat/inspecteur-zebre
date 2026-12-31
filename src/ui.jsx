@@ -115,14 +115,15 @@ const Share = ({text}) => {
 }
 
 // text : la phrase de fin, ou null tant que la partie est en cours
-export const Verdict = ({mode, game, streak, text}) => (
+// summary, result : le score du mode, à l'écran et dans le partage (par défaut, le temps)
+export const Verdict = ({mode, game, streak, text, summary, result}) => (
   <div role="status" className="status">
     {text && (
       <section className={game.won ? "victory" : "victory revealed"}>
-        <h2>{game.won ? "Affaire résolue\u00a0!" : "La solution"}</h2>
+        <h2>{game.won ? "Affaire résolue\u00a0!" : game.status === "lost" ? "Mauvaise accusation" : "La solution"}</h2>
         <p>{text}</p>
-        {game.won && <p>Temps : {formatTime(game.elapsed)}. Fausses pistes : {game.mistakes}.</p>}
-        {game.won && game.isDaily && <Share key={game.dailyDay} text={shareText({ ...game, day: game.dailyDay, mode, streak })}/>}
+        {game.won && <p>{summary ?? `Temps : ${formatTime(game.elapsed)}. Fausses pistes : ${game.mistakes}.`}</p>}
+        {game.won && game.isDaily && <Share key={game.dailyDay} text={shareText({ ...game, day: game.dailyDay, mode, streak, result })}/>}
       </section>
     )}
   </div>

@@ -1,7 +1,7 @@
 // L'énigme du jour : numéro, série de jours réussis et texte à partager.
 // Un jour s'écrit "2026-12-30", à l'heure locale du joueur.
 
-export const MODES = { classic: "L'enquête", evening: "Soirée mortelle" };
+export const MODES = { classic: "L'enquête", evening: "Soirée mortelle", flair: "Le flair" };
 
 const URL = "https://mcamuzat.github.io/inspecteur-zebre/";
 const FIRST_DAY = "2026-12-30"; // l'énigme n°1
@@ -46,9 +46,10 @@ export function formatTime(seconds) {
 // Un carré rouge par fausse piste, puis le vert de la victoire.
 const squares = (mistakes) => (mistakes <= 8 ? "🟥".repeat(mistakes) : `🟥×${mistakes} `) + "🟩";
 
-export const shareText = ({ day, mode, elapsed, mistakes, streak }) => [
+// result : le score du mode, à la place du temps et des fausses pistes
+export const shareText = ({ day, mode, elapsed, mistakes, streak, result }) => [
   `🦓 Inspecteur Zèbre n°${dayNumber(day)} · ${MODES[mode]}`,
-  `⏱️ ${formatTime(elapsed)} · ${squares(mistakes)} · 🔥 ${streak}`,
+  `${result ?? `⏱️ ${formatTime(elapsed)} · ${squares(mistakes)}`} · 🔥 ${streak}`,
   URL,
 ].join("\n");
 
