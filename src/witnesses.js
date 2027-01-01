@@ -12,6 +12,14 @@ export function hasWitnesses(day) {
   return n >= 0 && n % 2 === 0;
 }
 
+// Premier jour avec des jumeaux ; ensuite, un jour à témoins sur deux.
+export const TWINS_FROM = "2027-01-05";
+
+export function hasTwins(day) {
+  let n = dayNumber(day) - dayNumber(TWINS_FROM);
+  return n >= 0 && n % 4 === 0;
+}
+
 const CAST = [
   { icon: "🎩", name: "le majordome" },
   { icon: "👵", name: "la voisine" },
@@ -24,10 +32,19 @@ const CAST = [
 ];
 const COUNT = 3;
 
+// Les jumeaux : l'un dit toujours vrai, l'autre ment toujours, et rien ne les distingue.
+const TWINS = [{ icon: "🤵", name: "Castor" }, { icon: "🤵", name: "Pollux" }];
+const TWIN_PLACES = [0, 1];
+
 // Tous les classements possibles des trois témoins : true pour fiable.
 const ALL_TRUTHS = Array.from({ length: 2 ** COUNT }, (_, n) => (
   Array.from({ length: COUNT }, (_, i) => (n >> i) % 2 === 1)
 ));
+
+// Ceux qui restent possibles ; twins : les places des jumeaux, ou null.
+const possibleTruths = (twins) => (
+  twins ? ALL_TRUTHS.filter((truths) => truths[twins[0]] !== truths[twins[1]]) : ALL_TRUTHS
+);
 
 const liars = (truths) => truths.filter((x) => !x).length;
 
@@ -71,7 +88,7 @@ function learn({ type, about }, i, truths) {
 
 // Les hypothèses que les phrases permettent : [{ truths, facts: [{ fact, holds }] }].
 // Un témoin dont la phrase est null (voir classic.js) ne dit rien.
-export const hypotheses = (sayings) => ALL_TRUTHS.flatMap((truths) => {
+export const hypotheses = (sayings, twins = null) => possibleTruths(twins).flatMap((truths) => {
   let facts = [];
   for (const [i, saying] of sayings.entries()) {
     let holds = saying === null ? null : learn(saying, i, truths);
@@ -111,20 +128,24 @@ const MIN_CASES = 2;
 const MAX_CASES = 4;
 
 // Trois phrases qui tiennent ensemble, et qui ne disent pas à elles seules qui ment.
-export function drawWitnesses(table, kinds) {
-  let cast = randomShuffle(CAST).slice(0, COUNT);
+export function drawWitnesses(table, kinds, twinned = false) {
+  let twins = twinned ? TWIN_PLACES : null;
+  let cast = [...(twinned ? TWINS : []), ...randomShuffle(CAST)].slice(0, COUNT);
+  // Trois sortes de phrases ; les jumeaux peuvent affirmer chacun un fait.
+  let minTypes = twinned ? COUNT - 1 : COUNT;
   for (;;) {
-    let truths = randomChoice(ALL_TRUTHS);
+    let truths = randomChoice(possibleTruths(twins));
     let sayings = truths.map((_, i) => randomSaying(i, truths, table, kinds));
-    let cases = hypotheses(sayings);
+    let cases = hypotheses(sayings, twins);
     let types = new Set(sayings.map(({ type }) => type));
-    if (types.size < COUNT || !sayings.some(({ fact }) => fact)
+    if (types.size < minTypes || !sayings.some(({ fact }) => fact)
       || cases.length < MIN_CASES || cases.length > MAX_CASES
       || !cases.some((one) => one.truths.every((x, i) => x === truths[i]))) {
       continue;
     }
     return {
       truths,
+      ...(twins && { twins }),
       people: sayings.map((saying, i) => ({ ...cast[i], saying, text: textOf(sayings, i, cast) })),
     };
   }
@@ -148,15 +169,15 @@ function checkFact({ rows, values }, grid) {
 }
 
 // Une façon de classer les témoins colle-t-elle avec la grille (pleine) ?
-export const agree = ({ people }, grid) => hypotheses(people.map(({ saying }) => saying))
+export const agree = ({ people, twins }, grid) => hypotheses(people.map(({ saying }) => saying), twins)
   .some(({ facts }) => facts.every(({ fact, holds }) => checkFact(fact, grid) === holds));
 
 // La phrase du témoin i colle-t-elle avec les notes (true, false ou null) et la grille ?
 // true, false, ou null si on ne peut pas encore le dire.
-export function checkSaying({ people }, i, marks, grid) {
+export function checkSaying({ people, twins }, i, marks, grid) {
   let { saying } = people[i];
   // Les classements compatibles avec les notes du joueur.
-  let results = ALL_TRUTHS.filter((truths) => truths.every((x, j) => marks[j] === null || marks[j] === x))
+  let results = possibleTruths(twins).filter((truths) => truths.every((x, j) => marks[j] === null || marks[j] === x))
     .map((truths) => {
       let holds = learn(saying, i, truths);
       if (holds === undefined || holds === null) {
@@ -166,4 +187,13 @@ export function checkSaying({ people }, i, marks, grid) {
       return found === null ? null : found === holds;
     });
   return results.every((x) => x === true) ? true : results.every((x) => x === false) ? false : null;
+}
+
+// Les notes du joueur, une fois le témoin i noté. Noter un jumeau note aussi l'autre, à l'inverse.
+export function markWitness({ twins }, marks, i, mark) {
+  let next = marks.with(i, mark);
+  if (!twins?.includes(i)) {
+    return next;
+  }
+  return next.with(twins.find((j) => j !== i), mark === null ? null : !mark);
 }

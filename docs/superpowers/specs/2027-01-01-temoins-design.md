@@ -37,6 +37,12 @@ Un panneau « Témoins » sous les témoignages, avec ✓ et ✗ par témoin. Un
 avec les notes et la grille passe au rouge, sans compter de fausse piste. Les notes sont
 sauvées, et « Annuler » et « Tout effacer » s'y appliquent. À la fin, on voit qui était mythomane.
 
+## Les jumeaux (ajout)
+
+Un jour à témoins sur deux, à partir du 2027-01-05, deux des trois témoins sont jumeaux, Castor et
+Pollux : l'un dit toujours vrai, l'autre ment toujours, et rien ne les distingue. Noter l'un
+✓ note l'autre ✗. Les mêmes garanties s'appliquent ; les autres jours ne changent pas.
+
 ## Trouvé en chemin : le générateur aléatoire
 
 Avec une graine, la bibliothèque `random` répète ses tirages tous les 4 600 environ : une énigme

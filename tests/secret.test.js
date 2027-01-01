@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as classic from '../src/classic.js'
-import { runSteps } from '../src/codes.js'
+import { letters, normalize, runSteps } from '../src/codes.js'
 import { dayKey } from '../src/daily.js'
 import { complement, label } from '../src/phrases.js'
 import { randomFloat, withSeed } from '../src/random.js'
 import { CODES, CODES_FROM, codeOfDay, isDecoded, isGuess } from '../src/secret.js'
 import { countWord } from '../src/wordgrid.js'
-import { letters } from '../src/codes.js'
 
 const PER_CODE = 20;
 const MORE_SCRAMBLES = 60; // « arc » et « vol » sont rares
@@ -67,8 +66,8 @@ test("chaque code se résout", () => {
       assert.ok(!isGuess(secret, "") && !isGuess(secret, "zèbre"));
     }
     if (code === "scramble") {
-      let word = letters(label(item.kind, item.value));
-      assert.ok(!letters(cipher).includes(word), `${word} se lit dans ${cipher}`);
+      let words = normalize(label(item.kind, item.value));
+      assert.ok(!` ${cipher} `.includes(` ${words} `), `${words} se lit dans ${cipher}`);
     }
     if (code === "grid") {
       options[["Name", "Room", "Weapon", "Motivation"].indexOf(item.kind)].forEach((value) => {

@@ -1,5 +1,5 @@
 // Les témoins de « L'enquête » : fiables ou mythomanes, au joueur de le noter.
-import { checkSaying } from './witnesses.js'
+import { checkSaying, markWitness } from './witnesses.js'
 
 const upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -22,6 +22,12 @@ export const Witnesses = ({game}) => {
         Chacun dit toujours vrai ✓, ou c&apos;est un mythomane et il ment toujours ✗. Combien mentent&nbsp;? Mystère.
         Note ici qui tu crois.
       </p>
+      {witnesses.twins && (
+        <p className="hint">
+          <strong>{witnesses.twins.map((i) => witnesses.people[i].name).join(" et ")}</strong> sont
+          jumeaux&nbsp;: l&apos;un dit toujours vrai, l&apos;autre ment toujours. Mais lequel&nbsp;?
+        </p>
+      )}
       <ul className="clues">
         {witnesses.people.map(({ icon, name, text }, i) => {
           let valid = checkSaying(witnesses, i, marks, game.grid);
@@ -32,7 +38,7 @@ export const Witnesses = ({game}) => {
               <span className="marks">
                 {[true, false].map((value) => (
                   <Mark key={String(value)} value={value} mark={marks[i]} name={name} disabled={game.done}
-                    onMark={(mark) => game.setMarks(marks.with(i, mark))}/>
+                    onMark={(mark) => game.setMarks(markWitness(witnesses, marks, i, mark))}/>
                 ))}
               </span>
             </li>

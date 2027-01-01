@@ -3,7 +3,9 @@ import test from 'node:test'
 import * as classic from '../src/classic.js'
 import { dayKey } from '../src/daily.js'
 import { withSeed } from '../src/random.js'
-import { WITNESSES_FROM, agree, checkSaying, hasWitnesses, hypotheses } from '../src/witnesses.js'
+import {
+  TWINS_FROM, WITNESSES_FROM, agree, checkSaying, hasTwins, hasWitnesses, hypotheses, markWitness,
+} from '../src/witnesses.js'
 
 const permutations = (list) => (list.length === 0 ? [[]] : list.flatMap((x, i) => (
   permutations(list.toSpliced(i, 1)).map((rest) => [x, ...rest])
@@ -31,10 +33,29 @@ test("les phrases se contredisent comme il faut", () => {
   assert.ok(lie.length > 0 && lie.every(({ truths, facts }) => !truths[0] && facts.at(-1).holds === false));
 });
 
-test("énigmes à témoins : une seule solution, et chaque témoin compte", () => {
+test("jumeaux : un jour à témoins sur deux, toujours un menteur sur les deux", () => {
+  let [year, month, date] = TWINS_FROM.split("-").map(Number);
+  let day = (i) => dayKey(new Date(year, month - 1, date + i));
+  let days = Array.from({ length: 41 }, (_, i) => day(i - 4));
+  assert.deepEqual(days.filter(hasTwins), Array.from({ length: 10 }, (_, i) => day(4 * i)));
+  assert.ok(days.filter(hasTwins).every(hasWitnesses));
+  assert.deepEqual(classic.newRiddle(day(0)).witnesses.twins, [0, 1]);
+  assert.ok(!("twins" in classic.newRiddle(day(2)).witnesses));
+
+  let a = { type: "fact", about: [], fact: fact([1, 2], ["kitchen", "Knife"]) };
+  let all = hypotheses([a, a, a], [0, 1]);
+  assert.ok(all.length === 4 && all.every(({ truths }) => truths[0] !== truths[1]));
+  let twins = [0, 1], none = [null, null, null];
+  assert.deepEqual(markWitness({ twins }, none, 1, true), [false, true, null]);
+  assert.deepEqual(markWitness({ twins }, [false, true, true], 0, null), [null, null, true]);
+  assert.deepEqual(markWitness({ twins }, none, 2, false), [null, null, false]);
+  assert.deepEqual(markWitness({}, none, 1, true), [null, true, null]);
+});
+
+for (const twinned of [false, true]) test(`${twinned ? "jumeaux" : "témoins"} : une seule solution, et chaque témoin compte`, () => {
   let orders = permutations([0, 1, 2, 3, 4]);
   for (let n = 0; n < 6; ++n) {
-    let riddle = withSeed(`témoins ${n}`, () => classic.newRiddle(null, "reverse", true));
+    let riddle = withSeed(`témoins ${n}`, () => classic.newRiddle(null, "reverse", true, twinned));
     let { witnesses, relations, testimonies, solution: { grid, accused } } = riddle;
     assert.ok(classic.isWon(riddle, grid, accused));
     witnesses.people.forEach((_, i) => assert.equal(checkSaying(witnesses, i, witnesses.truths, grid), true));
@@ -56,7 +77,7 @@ test("énigmes à témoins : une seule solution, et chaque témoin compte", () =
           for (const motives of orders) {
             let g = [g2[0], g2[1], g2[2], motives.map((x) => grid[3][x])];
             if (!partly(g, liar)) continue;
-            let fits = (list) => agree({ people: list.map((saying) => ({ saying })) }, g);
+            let fits = (list) => agree({ ...witnesses, people: list.map((saying) => ({ saying })) }, g);
             if (fits(sayings)) {
               wins += 1;
               assert.ok(liar === accused && g.every((row, y) => row.join() === grid[y].join()));

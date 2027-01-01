@@ -3,7 +3,7 @@ import { Actor, WEAPONS } from './actors.js'
 import { confession, label, sentence, testimony, traceText } from './phrases.js'
 import { randomChoice, randomFloat, randomInt, randomShuffle } from './random.js'
 import { CODES, codeOfDay, makeSecret } from './secret.js'
-import { agree, drawWitnesses, hasWitnesses, hypotheses } from './witnesses.js'
+import { agree, drawWitnesses, hasTwins, hasWitnesses, hypotheses } from './witnesses.js'
 
 function setDifference(setA, setB) {
   let _difference = new Set(setA);
@@ -208,7 +208,7 @@ function isSolvable(relations, hypotheses, table) {
 }
 
 // Ce que les phrases des témoins apprennent, pour chaque façon de les classer.
-const witnessCases = ({ people, truths }) => hypotheses(people.map(({ saying }) => saying)).map((one) => ({
+const witnessCases = ({ people, truths, twins }) => hypotheses(people.map(({ saying }) => saying), twins).map((one) => ({
     isTrue: one.truths.every((x, i) => x === truths[i]),
     relations: one.facts.map(({ fact, holds }) => [fact.rows, fact.values, holds ? SAME : DIFFERENT]),
 }));
@@ -466,7 +466,7 @@ export function hasOtherSolution({ relations, testimonies, witnesses, solution }
       return false;
     }
     if (y === grid.length) {
-      return agree({ people: sayings }, grid) && (accused !== solution.accused
+      return agree({ ...witnesses, people: sayings }, grid) && (accused !== solution.accused
         || grid.some((row, i) => row.some((value, x) => value !== solution.grid[i][x])));
     }
     return ORDERS.some((order) => (
@@ -482,7 +482,7 @@ export function hasOtherSolution({ relations, testimonies, witnesses, solution }
 const WITNESS_TRIES = 20;
 
 // Une énigme, avant d'en coder un indice.
-function drawRiddle(day, witnessed) {
+function drawRiddle(day, witnessed, twinned) {
   let { table, culprit, testimonies, options, solution } = drawCase();
   let withTraces = day === null || day >= TRACES_FROM;
   let traces = withTraces ? generateTraces(table, testimonies[culprit]) : [];
@@ -495,7 +495,7 @@ function drawRiddle(day, witnessed) {
     return riddle;
   }
   for (let i = 0; i < WITNESS_TRIES; ++i) {
-    let witnesses = drawWitnesses(table, chosenKinds);
+    let witnesses = drawWitnesses(table, chosenKinds, twinned);
     let cases = witnessCases(witnesses);
     // Une énigme complète sans eux : on enlève ce que les témoins permettent de savoir.
     let fewer = removeUselessRelations(kept, testimonies, who, table, traces, cases);
@@ -506,18 +506,19 @@ function drawRiddle(day, witnessed) {
       return candidate;
     }
   }
-  return drawRiddle(day, witnessed);
+  return drawRiddle(day, witnessed, twinned);
 }
 
 // Tire une nouvelle énigme. day : le jour de l'énigme du jour, rien pour une partie libre.
-// code, witnessed : pour les imposer, dans les tests.
+// code, witnessed, twinned : pour les imposer, dans les tests.
 export function newRiddle(
   day = null,
   code = day === null ? randomChoice(CODES) : codeOfDay(day),
   witnessed = day === null ? randomFloat() < 0.5 : hasWitnesses(day),
+  twinned = day === null ? randomFloat() < 0.5 : hasTwins(day),
 ) {
   for (;;) {
-    let riddle = drawRiddle(day, witnessed);
+    let riddle = drawRiddle(day, witnessed, twinned);
     if (code === null) {
       return riddle;
     }

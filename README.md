@@ -7,6 +7,7 @@ On y joue ici : https://mcamuzat.github.io/inspecteur-zebre/
   Une empreinte sur une arme ou un ADN dans un lieu se compare avec les fiches.
   Un des indices est codé, avec un code différent chaque jour et un décodeur pour le lire.
   Un jour sur deux, trois témoins s'en mêlent : fiables ou mythomanes, à toi de voir.
+  Parfois, deux d'entre eux sont jumeaux : l'un dit vrai, l'autre ment.
 - **Soirée mortelle** : retrouver où était chacun, heure par heure.
 - **Le flair** : acheter ses indices un par un, et accuser dès qu'on en sait assez.
   Un seul essai ; moins on dépense, meilleur est le score.
