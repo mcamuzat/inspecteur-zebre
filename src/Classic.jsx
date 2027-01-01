@@ -10,6 +10,8 @@ import { icon, kindLabel, label } from './phrases.js'
 import { CodedClue, Decoder } from './Secret.jsx'
 import { Actions, Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
 import { useGame } from './useGame.js'
+import { Witnesses } from './Witnesses.jsx'
+import { agree } from './witnesses.js'
 
 export const Suspect = ({name, options, cells, grid, index, onChange}) => (
   <section className="suspect">
@@ -57,13 +59,15 @@ export const Trace = ({text, kind, person}) => {
 const Clues = ({game}) => {
   const [decoderOpen, setDecoderOpen] = useState(false);
   let { grid, accused, riddle, decoded, done, helps } = game;
-  let { relations, secret, options } = riddle;
+  let { relations, secret, options, witnesses } = riddle;
   let outside = options[chosenKinds.indexOf("Room")].filter((x) => !Actor.room[x].inside);
   let readable = decoded || done;
   let isCoded = (i) => secret?.index === i && !readable;
   let states = checkClues(riddle, grid, readable);
   // La grille est pleine, mais ce n'est pas gagné : on rappelle l'indice sans dire s'il est respecté.
-  let isStuck = secret && !readable && accused !== null && grid.every((row) => !row.includes(""));
+  let isFull = !done && accused !== null && grid.every((row) => !row.includes(""));
+  let isCodeLeft = isFull && secret && !readable;
+  let isOdd = isFull && witnesses && !agree(witnesses, grid);
   return (
     <section className="panel">
       <h2>Indices</h2>
@@ -83,7 +87,10 @@ const Clues = ({game}) => {
       {relations.some(({ 3: text }, i) => !isCoded(i) && text.includes("connaît")) && (
         <p className="hint">Personne ne se « connaît » soi-même : ce sont toujours deux suspects différents.</p>
       )}
-      <p role="status" className="hint">{isStuck && "Il te reste un indice à décoder."}</p>
+      <p role="status" className="hint">{[
+        isCodeLeft && "Il te reste un indice à décoder.",
+        isOdd && "Ce que disent les témoins ne colle pas avec ta grille.",
+      ].filter(Boolean).join(" ")}</p>
       {decoderOpen && secret?.cipher && !done && (
         <Decoder secret={secret} decoded={decoded} onDecoded={game.decode} onClose={() => setDecoderOpen(false)}/>
       )}
@@ -97,8 +104,8 @@ const RULES = {
   emptyCells,
   isWon: (riddle, accused, grid) => isWon(riddle, grid, accused),
   checkClues,
-  clueTexts: ({ relations, secret }) => (
-    [...relations.map((relation) => relation[3]), ...(secret ? [`${secret.code} ${secret.index}`] : [])]
+  clueTexts: ({ relations, secret, witnesses }) => (
+    [...relations.map((relation) => relation[3]), ...(witnesses?.people.map(({ text }) => text) ?? []), ...(secret ? [`${secret.code} ${secret.index}`] : [])]
   ),
 };
 
@@ -124,8 +131,11 @@ export default function Classic(props) {
         </div>
         <Legend options={riddle.options}/>
         <div className="panels">
-          <Testimonies title="Témoignages" accused={accused} onAccuse={game.accuse}
-            lines={riddle.testimonies.map((t) => ({ ...t, valid: checkTestimony(t, accused, grid) }))}/>
+          <div className="column">
+            <Testimonies title="Témoignages" accused={accused} onAccuse={game.accuse}
+              lines={riddle.testimonies.map((t) => ({ ...t, valid: checkTestimony(t, accused, grid) }))}/>
+            {riddle.witnesses && <Witnesses game={game}/>}
+          </div>
           {/* Une autre énigme : le décodeur repart de zéro. */}
           <Clues key={RULES.clueTexts(riddle).join()} game={game}/>
         </div>

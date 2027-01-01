@@ -574,6 +574,30 @@ button:disabled {
   gap: 0.4rem 0.75rem;
 }
 
+/* Les témoins : leur dessin remplace la puce */
+.clues .witness::before {
+  content: none;
+}
+
+.clues .witness {
+  padding-left: 0.5rem;
+}
+
+.witness .face {
+  flex: none;
+  font-size: 1.4rem;
+}
+
+.witness .words {
+  flex: 1;
+}
+
+.marks {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+}
+
 /* L'indice codé et son décodeur */
 .clues .coded::before {
   content: "🔐";

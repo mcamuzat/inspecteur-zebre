@@ -1,32 +1,35 @@
 // Une partie, dans l'un ou l'autre mode : l'énigme du jour (sauvegardée) ou une partie libre.
 import { useEffect, useState } from 'react'
 import { dayKey, load, save } from './daily.js'
-import { withSeed } from './random.js'
+import { withDay } from './random.js'
 
 const toGrid = (cells) => cells.map((row) => row.map((cell) => cell.value));
 
-// past : les { cells, accused } d'avant chaque coup, pour annuler (pas sauvegardés)
+const noMarks = ({ witnesses }) => witnesses?.people.map(() => null) ?? [];
+
+// marks : pour chaque témoin, fiable (true), mythomane (false) ou pas encore noté (null)
+// past : les { cells, accused, marks } d'avant chaque coup, pour annuler (pas sauvegardés)
 // drawn : les cartes déjà prises (mode « Le flair » seulement)
 // decoded, helps : l'indice codé est lu, et combien d'aides il a fallu (« L'enquête » seulement)
 // status : "playing", "won", "lost" (mauvaise accusation) ou "revealed" (solution affichée)
 const start = (rules, riddle) => (
-  { riddle, cells: rules.emptyCells(riddle), accused: null, elapsed: 0, mistakes: 0, status: "playing", past: [], drawn: [], decoded: false, helps: 0 }
+  { riddle, cells: rules.emptyCells(riddle), accused: null, marks: noMarks(riddle), elapsed: 0, mistakes: 0, status: "playing", past: [], drawn: [], decoded: false, helps: 0 }
 );
 
 function loadDaily(rules, day) {
-  let riddle = withSeed(`${day}:${rules.id}`, () => rules.create(day));
+  let riddle = withDay(day, rules.id, () => rules.create(day));
   let game = { ...start(rules, riddle), day };
   let saved = load(rules.id);
   // Les indices sont comparés aussi : une mise à jour du générateur change l'énigme.
   if (saved?.day !== day || JSON.stringify(saved.clues) !== JSON.stringify(rules.clueTexts(riddle))) {
     return game;
   }
-  let { cells, accused, elapsed, mistakes, status, drawn = [], decoded = false, helps = 0 } = saved;
-  return { ...game, cells, accused, elapsed, mistakes, status, drawn, decoded, helps };
+  let { cells, accused, elapsed, mistakes, status, drawn = [], decoded = false, helps = 0, marks = game.marks } = saved;
+  return { ...game, cells, accused, elapsed, mistakes, status, drawn, decoded, helps, marks };
 }
 
-function saveDaily(rules, { riddle, day, cells, accused, elapsed, mistakes, status, drawn, decoded, helps }) {
-  save(rules.id, { day, cells, accused, elapsed, mistakes, status, drawn, decoded, helps, clues: rules.clueTexts(riddle) });
+function saveDaily(rules, { riddle, day, cells, accused, elapsed, mistakes, status, drawn, decoded, helps, marks }) {
+  save(rules.id, { day, cells, accused, elapsed, mistakes, status, drawn, decoded, helps, marks, clues: rules.clueTexts(riddle) });
 }
 
 // rules : { id, create, emptyCells, isWon, checkClues, clueTexts }, une constante par mode
@@ -54,7 +57,7 @@ export function useGame(rules, { mode, onWin }) {
     return () => clearInterval(timer);
   }, [active, playing, kind]);
 
-  const play = (cells, accused) => {
+  const play = (cells, accused, marks = game.marks) => {
     if (!playing) {
       return;
     }
@@ -64,8 +67,8 @@ export function useGame(rules, { mode, onWin }) {
     // Une fausse piste : un indice qui vient de passer au rouge.
     let mistakes = game.mistakes + after.filter((valid, i) => valid === false && before[i] !== false).length;
     let won = rules.isWon(game.riddle, accused, grid);
-    let past = [...game.past, { cells: game.cells, accused: game.accused }];
-    update({ cells, accused, mistakes, past, status: won ? "won" : "playing" });
+    let past = [...game.past, { cells: game.cells, accused: game.accused, marks: game.marks }];
+    update({ cells, accused, marks, mistakes, past, status: won ? "won" : "playing" });
     if (won && kind === "daily") {
       onWin(game.day);
     }
@@ -94,7 +97,7 @@ export function useGame(rules, { mode, onWin }) {
   });
 
   const empty = rules.emptyCells(game.riddle);
-  const canReset = game.accused !== null || JSON.stringify(game.cells) !== JSON.stringify(empty);
+  const canReset = game.accused !== null || game.marks.some((mark) => mark !== null) || JSON.stringify(game.cells) !== JSON.stringify(empty);
 
   const showSolution = (status) => {
     let { grid, accused } = game.riddle.solution;
@@ -157,9 +160,10 @@ export function useGame(rules, { mode, onWin }) {
     newDayReady: daily.day !== today,
     setCells: (cells) => play(cells, game.accused),
     accuse: (accused) => play(game.cells, accused),
+    setMarks: (marks) => play(game.cells, game.accused, marks),
     undo,
     canUndo: game.past.length > 0,
-    reset: () => play(empty, null), // un coup comme un autre : il s'annule aussi
+    reset: () => play(empty, null, noMarks(game.riddle)), // un coup comme un autre : il s'annule aussi
     canReset,
     draw,
     decode,

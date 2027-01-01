@@ -8,7 +8,7 @@ import { dna, fingerprint } from '../src/forensics.js'
 import { isEveningWon, newEvening } from '../src/evening.js'
 import { accusation, isEnough, isRight, newFlair, starsFor } from '../src/flair.js'
 import { icon, label, roomWords, weaponWords } from '../src/phrases.js'
-import { withSeed } from '../src/random.js'
+import { randomFloat, withDay, withSeed } from '../src/random.js'
 
 const days = Array.from({ length: 20 }, (_, i) => dayKey(new Date(2026, 11, 30 + i)));
 
@@ -22,9 +22,9 @@ for (const [id, { create, isWon }] of Object.entries(modes)) {
   test(`${id} : même jour, même énigme ; la solution donnée gagne`, () => {
     let seen = new Set();
     for (const day of days) {
-      let riddle = withSeed(`${day}:${id}`, () => create(day));
+      let riddle = withDay(day, id, () => create(day));
       let text = JSON.stringify(riddle);
-      assert.equal(text, JSON.stringify(withSeed(`${day}:${id}`, () => create(day))));
+      assert.equal(text, JSON.stringify(withDay(day, id, () => create(day))));
       assert.ok(isWon(riddle, riddle.solution.accused, riddle.solution.grid));
       seen.add(text);
     }
@@ -39,10 +39,18 @@ for (const [id, { create, isWon }] of Object.entries(modes)) {
 
 test("les énigmes d'avant les traces n'ont pas changé", () => {
   let hash = (day) => createHash("sha256")
-    .update(JSON.stringify(withSeed(`${day}:classic`, () => classic.newRiddle(day)))).digest("hex").slice(0, 16);
+    .update(JSON.stringify(withDay(day, "classic", () => classic.newRiddle(day)))).digest("hex").slice(0, 16);
   assert.equal(hash("2026-12-30"), "481dbca7fcad871f");
   assert.equal(hash("2026-12-31"), "d914373277f0d355");
   assert.equal(hash("2027-01-01"), "2cfde6ac7331d731"); // la première avec les traces
+});
+
+test("le tirage avec une graine ne tourne pas en rond", () => {
+  let draws = (seed) => withSeed(seed, () => Array.from({ length: 200000 }, randomFloat));
+  let one = draws("r11");
+  assert.ok(new Set(one).size > 199900);
+  assert.ok(Math.abs(one.reduce((sum, x) => sum + x) / one.length - 0.5) < 0.005);
+  assert.notDeepEqual(one.slice(0, 5), draws("r12").slice(0, 5));
 });
 
 test("traces : une ou deux, vraies, chez des suspects différents, sans trahir le menteur", () => {

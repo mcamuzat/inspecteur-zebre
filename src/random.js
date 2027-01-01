@@ -18,14 +18,44 @@ export function randomChoice(unshuffled) {
   return unshuffled[randomInt(0, unshuffled.length - 1)];
 }
 
-// Même graine, mêmes tirages : c'est ce qui donne à tous la même énigme du jour.
-// On reprend ensuite le tirage d'avant : un withSeed peut en contenir un autre.
-export function withSeed(seed, draw) {
+// Un générateur sfc32, dont la graine est un texte. Celui de la bibliothèque « random » se répète
+// tous les 4 600 tirages environ : une énigme difficile à tirer pouvait boucler sans fin.
+function generator(seed) {
+  // Quatre nombres tirés du texte (hachage FNV-1a, avec quatre départs différents).
+  let [a, b, c, d] = [0x811c9dc5, 0x9e3779b9, 0x243f6a88, 0xb7e15162].map((hash) => (
+    [...seed].reduce((h, char) => Math.imul(h ^ char.codePointAt(0), 0x01000193), hash)
+  ));
+  let next = () => {
+    let t = (a + b + d) | 0;
+    d = (d + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = ((c << 21) | (c >>> 11)) + t | 0;
+    return (t >>> 0) / 2 ** 32;
+  };
+  for (let i = 0; i < 20; ++i) {
+    next(); // les premiers tirages se ressemblent encore d'une graine à l'autre
+  }
+  return next;
+}
+
+// Tire avec ce générateur, puis reprend celui d'avant : un tirage peut en contenir un autre.
+function using(source, draw) {
   let before = random.rng;
-  random.use(seed);
+  random.use(source);
   try {
     return draw();
   } finally {
     random.use(before);
   }
 }
+
+// Même graine, mêmes tirages : c'est ce qui donne à tous la même énigme du jour.
+export const withSeed = (seed, draw) => using(generator(seed), draw);
+
+// Les énigmes parues avant NEW_SEEDS_FROM gardent l'ancien générateur, donc le même tirage.
+const NEW_SEEDS_FROM = "2027-01-02";
+
+export const withDay = (day, mode, draw) => (
+  using(day < NEW_SEEDS_FROM ? `${day}:${mode}` : generator(`${day}:${mode}`), draw)
+);

@@ -3,6 +3,7 @@ import { Actor, WEAPONS } from './actors.js'
 import { confession, label, sentence, testimony, traceText } from './phrases.js'
 import { randomChoice, randomFloat, randomInt, randomShuffle } from './random.js'
 import { CODES, codeOfDay, makeSecret } from './secret.js'
+import { agree, drawWitnesses, hasWitnesses, hypotheses } from './witnesses.js'
 
 function setDifference(setA, setB) {
   let _difference = new Set(setA);
@@ -183,24 +184,46 @@ function generateKnows(table) {
 
 // On suppose tour à tour que chaque suspect ment : la bonne hypothèse doit donner
 // toute la grille, les autres doivent mener à une contradiction.
-function isSolvable(relations, testimonies, culpritName, table) {
-    return testimonies.every(({ name }) => {
-        let spoken = testimonies.map(t => testimonyRelation(t, t.name === name));
-        let expected = name === culpritName ? "solved" : "contradiction";
-        return deduce([...spoken, ...relations], table).status === expected;
-    });
+// cases : les façons de classer les témoins, à essayer elles aussi. Une seule est la bonne.
+const NO_WITNESSES = [{ isTrue: true, relations: [] }];
+
+// Les hypothèses à essayer : ce qu'on y suppose, et ce que la déduction doit donner.
+const listCases = (testimonies, culpritName, cases) => testimonies.flatMap(({ name }) => {
+    let spoken = testimonies.map(t => testimonyRelation(t, t.name === name));
+    return cases.map(({ isTrue, relations }) => ({
+        assumed: [...spoken, ...relations],
+        expected: name === culpritName && isTrue ? "solved" : "contradiction",
+    }));
+});
+
+function isSolvable(relations, hypotheses, table) {
+    let failed = hypotheses.findIndex(({ assumed, expected }) => (
+        deduce([...assumed, ...relations], table).status !== expected
+    ));
+    // Celle qui vient d'échouer a des chances d'échouer encore : on commencera par elle.
+    if (failed > 0) {
+        hypotheses.unshift(...hypotheses.splice(failed, 1));
+    }
+    return failed === -1;
 }
+
+// Ce que les phrases des témoins apprennent, pour chaque façon de les classer.
+const witnessCases = ({ people, truths }) => hypotheses(people.map(({ saying }) => saying)).map((one) => ({
+    isTrue: one.truths.every((x, i) => x === truths[i]),
+    relations: one.facts.map(({ fact, holds }) => [fact.rows, fact.values, holds ? SAME : DIFFERENT]),
+}));
 
 // Enlève un à un les indices dont la déduction peut se passer. Les traits sont
 // essayés en dernier, pour en garder le plus possible. Les traces (known) restent toujours.
-function removeUselessRelations(relations, testimonies, culpritName, table, known = []) {
+function removeUselessRelations(relations, testimonies, culpritName, table, known = [], cases = NO_WITNESSES) {
+    let tries = listCases(testimonies, culpritName, cases);
     // Les « connaît » passent encore après les traits : sinon il n'en resterait presque jamais.
     let rank = ([, , test]) => (test === DIFFERENT ? 2 : typeof test !== "function" ? 1 : 0);
     let candidates = randomShuffle(relations).sort((a, b) => rank(a) - rank(b));
     let kept = relations;
     candidates.forEach(candidate => {
         let without = kept.filter(relation => relation !== candidate);
-        if (isSolvable([...known, ...without], testimonies, culpritName, table)) {
+        if (isSolvable([...known, ...without], tries, table)) {
             kept = without;
         }
     });
@@ -427,22 +450,74 @@ export function drawCase() {
   return { table, culprit, testimonies, options, solution: { grid: table, accused: names[culprit] } };
 }
 
+// Tous les ordres possibles d'une liste.
+const permutations = (list) => (list.length === 0 ? [[]] : list.flatMap((x, i) => (
+  permutations(list.filter((_, j) => j !== i)).map((rest) => [x, ...rest])
+)));
+const ORDERS = permutations(Array.from({ length: SUSPECTS }, (_, i) => i));
+
+// Une autre grille serait-elle possible si le témoin muet se taisait ? On les essaie toutes, une
+// catégorie après l'autre, en s'arrêtant dès qu'un indice est contredit.
+export function hasOtherSolution({ relations, testimonies, witnesses, solution }, mute = null) {
+  let sayings = witnesses.people.map((person, i) => (i === mute ? { saying: null } : person));
+  let search = (grid, accused, y) => {
+    if (relations.some((relation) => checkRelation(relation, grid) === false)
+      || testimonies.some((t) => checkTestimony(t, accused, grid) === false)) {
+      return false;
+    }
+    if (y === grid.length) {
+      return agree({ people: sayings }, grid) && (accused !== solution.accused
+        || grid.some((row, i) => row.some((value, x) => value !== solution.grid[i][x])));
+    }
+    return ORDERS.some((order) => (
+      search(grid.with(y, order.map((x) => solution.grid[y][x])), accused, y + 1)
+    ));
+  };
+  let names = solution.grid[0];
+  let start = [names, ...solution.grid.slice(1).map((row) => row.map(() => ""))];
+  return names.some((accused) => search(start, accused, 1));
+}
+
+// Nombre de trios de témoins essayés avant de changer d'affaire.
+const WITNESS_TRIES = 20;
+
 // Une énigme, avant d'en coder un indice.
-function drawRiddle(day) {
+function drawRiddle(day, witnessed) {
   let { table, culprit, testimonies, options, solution } = drawCase();
   let withTraces = day === null || day >= TRACES_FROM;
   let traces = withTraces ? generateTraces(table, testimonies[culprit]) : [];
   let knows = withTraces ? generateKnows(table) : [];
   let clues = [...knows, ...generateClues(table, [...traces, ...knows])];
-  let relations = [...traces, ...removeUselessRelations(clues, testimonies, solution.accused, table, traces)];
-  return { relations, testimonies, solution, options };
+  let who = solution.accused;
+  let kept = removeUselessRelations(clues, testimonies, who, table, traces);
+  let riddle = { relations: [...traces, ...kept], testimonies, solution, options };
+  if (!witnessed) {
+    return riddle;
+  }
+  for (let i = 0; i < WITNESS_TRIES; ++i) {
+    let witnesses = drawWitnesses(table, chosenKinds);
+    let cases = witnessCases(witnesses);
+    // Une énigme complète sans eux : on enlève ce que les témoins permettent de savoir.
+    let fewer = removeUselessRelations(kept, testimonies, who, table, traces, cases);
+    let candidate = { ...riddle, relations: [...traces, ...fewer], witnesses };
+    if (fewer.length < kept.length
+      && isSolvable(candidate.relations, listCases(testimonies, who, cases), table)
+      && witnesses.people.every((_, j) => hasOtherSolution(candidate, j))) {
+      return candidate;
+    }
+  }
+  return drawRiddle(day, witnessed);
 }
 
 // Tire une nouvelle énigme. day : le jour de l'énigme du jour, rien pour une partie libre.
-// code : pour en imposer un, dans les tests.
-export function newRiddle(day = null, code = day === null ? randomChoice(CODES) : codeOfDay(day)) {
+// code, witnessed : pour les imposer, dans les tests.
+export function newRiddle(
+  day = null,
+  code = day === null ? randomChoice(CODES) : codeOfDay(day),
+  witnessed = day === null ? randomFloat() < 0.5 : hasWitnesses(day),
+) {
   for (;;) {
-    let riddle = drawRiddle(day);
+    let riddle = drawRiddle(day, witnessed);
     if (code === null) {
       return riddle;
     }
@@ -494,11 +569,12 @@ export function checkTestimony(testimony, accused, grid) {
 }
 
 // La solution est unique : si tout est rempli et cohérent, c'est gagné.
-export function isWon({ relations, testimonies }, grid, accused) {
+export function isWon({ relations, testimonies, witnesses }, grid, accused) {
   return accused !== null
     && grid.every((row) => !row.includes("") && new Set(row).size === row.length)
     && relations.every((relation) => checkRelation(relation, grid) === true)
-    && testimonies.every((t) => checkTestimony(t, accused, grid) === true);
+    && testimonies.every((t) => checkTestimony(t, accused, grid) === true)
+    && (!witnesses || agree(witnesses, grid));
 }
 
 // Le mot de la fin, une fois l'affaire résolue
