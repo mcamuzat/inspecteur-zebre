@@ -20,7 +20,8 @@ Joueurs actuels : l'auteur et son compagnon.
 
 - Reconnaître le code fait partie du jeu : rien ne le nomme avant la première aide.
 - On n'est jamais bloqué : la deuxième aide donne le message.
-- Dix codes, et un code ne revient pas avant que les neuf autres soient passés.
+- Les dix codes passent tous par tranche de dix jours, et un même code ne revient jamais
+  avant cinq jours.
 
 ## Hors périmètre
 
@@ -79,8 +80,9 @@ trahirait le genre.
 ## Choix de l'indice
 
 - L'indice est pris parmi les `relations` finales de `newRiddle`, hors empreintes et ADN.
-  `removeUselessRelations` n'y laisse que des indices nécessaires : rien à ajouter pour
-  qu'il soit indispensable. Pour un code « mot », la phrase à trou peut suffire à un très
+  `removeUselessRelations` n'y laisse que des indices nécessaires à la déduction du jeu.
+  Dans environ 1 % des cas, un raisonnement plus poussé peut s'en passer : c'est accepté,
+  sans vérification en plus. Pour un code « mot », la phrase à trou peut suffire à un très
   bon joueur ; c'est accepté.
 - Codes « phrase » : pas d'indice contenant des chiffres (« 40 ans », « 1,70 m »).
 - Codes « mot » : l'indice doit citer un lieu, une arme ou un mobile.
@@ -92,8 +94,9 @@ trahirait le genre.
 - Une constante `CODES_FROM`, comme `TRACES_FROM` : le lendemain de la mise en ligne. Avant
   cette date, `newRiddle(day)` rend exactement le même objet qu'aujourd'hui (pas de champ en
   plus) ; le test d'empreintes SHA existant doit passer sans être modifié.
-- Par blocs de dix jours : les dix codes, mélangés avec le numéro du bloc pour graine. Le
-  premier d'un bloc diffère du dernier du bloc précédent.
+- Par blocs de dix jours : les dix codes, mélangés avec le numéro du bloc pour graine. On
+  remélange tant qu'un code revient moins de cinq jours après sa dernière parution dans le
+  bloc précédent. (Un ordre fixe éviterait ce cas, mais deviendrait prévisible.)
 - Attention : `withSeed` remet `Math.random` en sortant. L'appeler pendant le tirage d'une
   énigme rendrait la suite non reproductible ; l'ordre des codes se calcule avant ou après.
 - Partie libre : un code au hasard.
@@ -131,7 +134,9 @@ confirmation et ajoute 1 à `mistakes`, donc un 🟥 au partage. L'écran de vic
 
 **Tant que l'indice est codé**, `checkRelation` n'est ni affiché ni compté pour lui : pas de
 couleur, pas de fausse piste. Une fois en clair, c'est un indice comme les autres. Gagner
-sans l'avoir décodé est permis. En fin de partie, il s'affiche en clair.
+sans l'avoir décodé est permis. Si la grille est pleine et un suspect accusé, sans victoire,
+un message neutre rappelle : « Il te reste un indice à décoder. » Si l'indice est déjà
+contredit au moment où on le décode, il passe au rouge sans compter de fausse piste. En fin de partie, il s'affiche en clair.
 
 **Sauvegarde.** L'état décodé et le nombre d'aides sont sauvés avec l'énigme du jour ; les
 étapes du décodeur ne le sont pas. Annuler et « Tout effacer » ne recodent pas l'indice.
@@ -142,9 +147,9 @@ Une sauvegarde sans ces champs reste lisible.
 - Chaque code : chiffrer puis appliquer l'opération du décodeur redonne le message.
 - Sur 200 énigmes libres : un seul indice codé, vrai, convenant à son code ; la minigrille ne
   contient qu'une valeur de la catégorie ; le coffre n'a qu'une solution.
-- Rotation : dix codes différents par bloc, jamais deux jours de suite le même.
+- Rotation : dix codes différents par bloc, au moins cinq jours entre deux parutions du même.
 - Même jour, même énigme et même code ; les anciennes énigmes ne bougent pas.
-- Une fausse piste n'est pas comptée pour l'indice encore codé.
+- Une fausse piste n'est pas comptée pour l'indice encore codé, ni au moment du décodage.
 
 ## Laissé au constructeur
 
