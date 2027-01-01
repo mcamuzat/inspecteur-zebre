@@ -10,7 +10,8 @@ import { countWord } from '../src/wordgrid.js'
 import { letters } from '../src/codes.js'
 
 const PER_CODE = 20;
-const riddles = CODES.flatMap((code) => Array.from({ length: PER_CODE }, (_, i) => (
+const MORE_SCRAMBLES = 60; // « arc » et « vol » sont rares
+const riddles = CODES.flatMap((code) => Array.from({ length: code === "scramble" ? MORE_SCRAMBLES : PER_CODE }, (_, i) => (
   withSeed(`${code} ${i}`, () => classic.newRiddle(null, code))
 )));
 
@@ -64,6 +65,10 @@ test("chaque code se résout", () => {
       assert.ok(isGuess(secret, label(item.kind, item.value)));
       assert.ok(isGuess(secret, ` ${complement(item).toUpperCase()} `));
       assert.ok(!isGuess(secret, "") && !isGuess(secret, "zèbre"));
+    }
+    if (code === "scramble") {
+      let word = letters(label(item.kind, item.value));
+      assert.ok(!letters(cipher).includes(word), `${word} se lit dans ${cipher}`);
     }
     if (code === "grid") {
       options[["Name", "Room", "Weapon", "Motivation"].indexOf(item.kind)].forEach((value) => {

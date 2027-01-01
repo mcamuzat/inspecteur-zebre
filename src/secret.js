@@ -1,6 +1,6 @@
 // L'indice codé de « L'enquête » : quel code chaque jour, quel indice, et la bonne réponse.
 import { Actor } from './actors.js'
-import { ENCODERS, letters, normalize } from './codes.js'
+import { ENCODERS, isScrambled, letters, normalize } from './codes.js'
 import { dayNumber } from './daily.js'
 import { complement, label } from './phrases.js'
 import { randomChoice, randomInt, randomShuffle, withSeed } from './random.js'
@@ -64,6 +64,11 @@ const citedBy = ([rows, values], kinds) => (
 
 const word = ({ kind, value }) => letters(label(kind, value));
 
+// Ce qu'on peut demander quand les lettres sont mélangées : pas « arc », qui resterait lisible.
+const askable = (relation, kinds) => (
+  citedBy(relation, kinds).filter(({ kind, value }) => isScrambled(label(kind, value)))
+);
+
 // Tout l'indice est chiffré.
 function encodeSentence(code, [, , , text], names) {
   let message = normalize(text);
@@ -121,7 +126,7 @@ export function makeSecret(code, { relations, options }, kinds) {
 
   candidates = candidates.filter(({ relation }) => !/\d/.test(relation[3]));
   if (code === "scramble") {
-    candidates = candidates.filter(({ relation }) => citedBy(relation, kinds).length > 0);
+    candidates = candidates.filter(({ relation }) => askable(relation, kinds).length > 0);
   }
   if (code === "nato") { // un mot par lettre : autant prendre la phrase la plus courte
     candidates.sort((a, b) => letters(a.relation[3]).length - letters(b.relation[3]).length);
@@ -131,7 +136,7 @@ export function makeSecret(code, { relations, options }, kinds) {
   }
   let { relation, index } = candidates[0];
   let secret = { code, index, ...encodeSentence(code, relation, options[kinds.indexOf("Name")]) };
-  return code === "scramble" ? { ...secret, item: randomChoice(citedBy(relation, kinds)) } : secret;
+  return code === "scramble" ? { ...secret, item: randomChoice(askable(relation, kinds)) } : secret;
 }
 
 // ---------------------------------------------------------------- la réponse

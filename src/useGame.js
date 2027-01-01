@@ -87,6 +87,9 @@ export function useGame(rules, { mode, onWin }) {
       return;
     }
     const onKey = (e) => {
+      if (e.target.closest?.("input, textarea")) {
+        return; // dans un champ de texte, Ctrl+Z annule la frappe
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
         e.preventDefault();
         undo();

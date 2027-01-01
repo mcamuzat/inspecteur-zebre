@@ -26,12 +26,16 @@ function vigenere(text, key, sign) {
   return text.replace(/[A-Za-z]/g, (char) => shiftLetter(char, sign * steps[i++ % steps.length]));
 }
 
-// « COUTEAU » -> « CETUOAU ». Un mot d'au moins deux lettres différentes au milieu change toujours.
+// « ARC » n'a rien à mélanger : il faut au moins deux lettres différentes au milieu.
+const canScramble = (word) => new Set(word.slice(1, -1)).size >= 2;
+export const isScrambled = (text) => normalize(text).split(" ").some(canScramble);
+
+// « COUTEAU » -> « CETUOAU »
 function scrambleWord(word) {
-  let middle = [...word.slice(1, -1)];
-  if (new Set(middle).size < 2) {
+  if (!canScramble(word)) {
     return word;
   }
+  let middle = [...word.slice(1, -1)];
   let mixed;
   do {
     mixed = randomShuffle(middle).join("");
