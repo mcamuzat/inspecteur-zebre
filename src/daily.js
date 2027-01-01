@@ -1,7 +1,7 @@
 // L'énigme du jour : numéro, série de jours réussis et texte à partager.
 // Un jour s'écrit "2026-12-30", à l'heure locale du joueur.
 
-export const MODES = { classic: "L'enquête", evening: "Soirée mortelle", flair: "Le flair" };
+export const MODES = { classic: "L'enquête", evening: "Soirée mortelle", flair: "Le flair", cold: "L'affaire classée" };
 
 const URL = "https://mcamuzat.github.io/inspecteur-zebre/";
 const FIRST_DAY = "2026-12-30"; // l'énigme n°1

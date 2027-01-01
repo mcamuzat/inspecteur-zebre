@@ -57,6 +57,7 @@ button:focus-visible {
 /* Choix du mode */
 nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
 }
 
@@ -527,6 +528,81 @@ button:disabled {
   font-weight: 700;
 }
 
+/* L'affaire classée : trois dossiers */
+.intro {
+  margin: 0;
+}
+
+.files {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.file {
+  border-top: 4px solid var(--accent);
+}
+
+.file.solved {
+  border-top-color: var(--ok);
+}
+
+.file h2 .tag {
+  font-family: system-ui, sans-serif;
+  font-weight: 400;
+}
+
+.file h3 {
+  margin: 1rem 0 0;
+  font-size: 1rem;
+}
+
+.file .people > div {
+  padding-top: 0.5rem;
+}
+
+.file .traits {
+  min-height: 0;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.file mark {
+  padding: 0 0.25rem;
+  border-radius: 4px;
+  background: var(--line);
+  color: var(--ink);
+}
+
+.file .note {
+  margin: 0.75rem 0;
+  font-style: italic;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.5rem 0;
+}
+
+.choice > span {
+  flex-basis: 100%;
+}
+
+.explanation li {
+  padding: 0.2rem 0;
+}
+
+.solved-by {
+  margin: 0.5rem 0 0;
+  color: var(--ok);
+  font-weight: 700;
+}
+
 /* Empreinte et ADN : même taille sur la fiche et dans l'indice, pour comparer */
 .forensics {
   display: flex;
@@ -714,6 +790,10 @@ button:disabled {
 }
 
 @media (max-width: 960px) {
+  .files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .suspects {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

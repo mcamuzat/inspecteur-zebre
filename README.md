@@ -11,6 +11,8 @@ On y joue ici : https://mcamuzat.github.io/inspecteur-zebre/
 - **Soirée mortelle** : retrouver où était chacun, heure par heure.
 - **Le flair** : acheter ses indices un par un, et accuser dès qu'on en sait assez.
   Un seul essai ; moins on dépense, meilleur est le score.
+- **L'affaire classée** : trois vieux dossiers où un mot est effacé. L'inspecteur a su conclure :
+  avec quel mot pouvait-il en être certain ?
 
 Chaque mode a son énigme du jour, la même pour tout le monde. En résoudre au
 moins une par jour prolonge la série ; afficher la solution ne compte pas. Les

@@ -57,8 +57,10 @@ export const withSeed = (seed, draw) => using(generator(seed), draw);
 export const withOldSeed = (seed, draw) => using(seed, draw);
 
 // Les énigmes parues avant NEW_SEEDS_FROM gardent l'ancien générateur, donc le même tirage.
+// Les modes ajoutés depuis n'ont rien à préserver.
 const NEW_SEEDS_FROM = "2027-01-02";
+const OLD_MODES = ["classic", "evening", "flair"];
 
 export const withDay = (day, mode, draw) => (
-  (day < NEW_SEEDS_FROM ? withOldSeed : withSeed)(`${day}:${mode}`, draw)
+  (day < NEW_SEEDS_FROM && OLD_MODES.includes(mode) ? withOldSeed : withSeed)(`${day}:${mode}`, draw)
 );

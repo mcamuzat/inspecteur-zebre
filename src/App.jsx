@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import './App.css'
 import Classic from './Classic.jsx'
+import Cold from './Cold.jsx'
 import { NO_STREAK, addWin, currentStreak, dayKey, load, save } from './daily.js'
 import Evening from './Evening.jsx'
 import Flair from './Flair.jsx'
 
-const SCREENS = { classic: Classic, evening: Evening, flair: Flair };
+const SCREENS = { classic: Classic, evening: Evening, flair: Flair, cold: Cold };
 
 // Un mode déjà ouvert reste monté : on peut passer de l'un à l'autre sans perdre sa partie.
 // Les autres attendent, car tirer une énigme prend du temps.

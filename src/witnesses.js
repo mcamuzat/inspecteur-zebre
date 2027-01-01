@@ -20,7 +20,7 @@ export function hasTwins(day) {
   return n >= 0 && n % 4 === 0;
 }
 
-const CAST = [
+export const CAST = [
   { icon: "🎩", name: "le majordome" },
   { icon: "👵", name: "la voisine" },
   { icon: "📮", name: "le facteur" },

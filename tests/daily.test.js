@@ -7,6 +7,7 @@ import { NO_STREAK, addWin, currentStreak, dayKey, dayNumber, formatTime, shareT
 import { dna, fingerprint } from '../src/forensics.js'
 import { isEveningWon, newEvening } from '../src/evening.js'
 import { accusation, isEnough, isRight, newFlair, starsFor } from '../src/flair.js'
+import { areAllSolved, newColdCases } from '../src/cold.js'
 import { icon, label, roomWords, weaponWords } from '../src/phrases.js'
 import { randomFloat, withDay, withSeed } from '../src/random.js'
 
@@ -16,6 +17,7 @@ const modes = {
   classic: { create: classic.newRiddle, isWon: (r, accused, grid) => classic.isWon(r, grid, accused) },
   evening: { create: newEvening, isWon: isEveningWon },
   flair: { create: newFlair, isWon: isRight },
+  cold: { create: newColdCases, isWon: (r, accused, grid) => areAllSolved(r, grid) },
 };
 
 for (const [id, { create, isWon }] of Object.entries(modes)) {
