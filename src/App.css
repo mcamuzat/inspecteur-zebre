@@ -574,6 +574,121 @@ button:disabled {
   gap: 0.4rem 0.75rem;
 }
 
+/* L'indice codé et son décodeur */
+.clues .coded::before {
+  content: "🔐";
+  left: 0.3rem;
+}
+
+.coded p {
+  margin: 0 0 0.4rem;
+}
+
+.cipher {
+  display: block;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.wordgrid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  max-width: 18rem;
+  margin: 0.4rem 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page);
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  text-align: center;
+}
+
+.panel .safe {
+  margin: 0.4rem 0;
+}
+
+.clues .safe li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+  padding: 0.1rem 0;
+}
+
+.clues .safe li::before {
+  content: none;
+}
+
+.tools,
+.guess,
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0.4rem 0;
+}
+
+.tools button,
+.guess button,
+.decoder button {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.875rem;
+}
+
+.error {
+  margin: 0.3rem 0;
+  color: var(--wrong);
+}
+
+.decoder {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.decoder h3 {
+  margin: 0 auto 0 0;
+  font-size: 1rem;
+}
+
+.decoder ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decoder output {
+  padding: 0.5rem;
+  border-radius: 6px;
+  background: var(--page);
+}
+
+.decoder textarea,
+.decoder input,
+.decoder select,
+.guess input {
+  max-width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+}
+
+.decoder textarea {
+  width: 100%;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+.decoder input,
+.guess input {
+  width: 9rem;
+}
+
+.decoder input[type="number"] {
+  width: 4.5rem;
+}
+
 @media (max-width: 960px) {
   .suspects {
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -19,11 +19,13 @@ export function randomChoice(unshuffled) {
 }
 
 // Même graine, mêmes tirages : c'est ce qui donne à tous la même énigme du jour.
+// On reprend ensuite le tirage d'avant : un withSeed peut en contenir un autre.
 export function withSeed(seed, draw) {
+  let before = random.rng;
   random.use(seed);
   try {
     return draw();
   } finally {
-    random.use(Math.random);
+    random.use(before);
   }
 }

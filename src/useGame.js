@@ -7,9 +7,10 @@ const toGrid = (cells) => cells.map((row) => row.map((cell) => cell.value));
 
 // past : les { cells, accused } d'avant chaque coup, pour annuler (pas sauvegardés)
 // drawn : les cartes déjà prises (mode « Le flair » seulement)
+// decoded, helps : l'indice codé est lu, et combien d'aides il a fallu (« L'enquête » seulement)
 // status : "playing", "won", "lost" (mauvaise accusation) ou "revealed" (solution affichée)
 const start = (rules, riddle) => (
-  { riddle, cells: rules.emptyCells(riddle), accused: null, elapsed: 0, mistakes: 0, status: "playing", past: [], drawn: [] }
+  { riddle, cells: rules.emptyCells(riddle), accused: null, elapsed: 0, mistakes: 0, status: "playing", past: [], drawn: [], decoded: false, helps: 0 }
 );
 
 function loadDaily(rules, day) {
@@ -20,12 +21,12 @@ function loadDaily(rules, day) {
   if (saved?.day !== day || JSON.stringify(saved.clues) !== JSON.stringify(rules.clueTexts(riddle))) {
     return game;
   }
-  let { cells, accused, elapsed, mistakes, status, drawn = [] } = saved;
-  return { ...game, cells, accused, elapsed, mistakes, status, drawn };
+  let { cells, accused, elapsed, mistakes, status, drawn = [], decoded = false, helps = 0 } = saved;
+  return { ...game, cells, accused, elapsed, mistakes, status, drawn, decoded, helps };
 }
 
-function saveDaily(rules, { riddle, day, cells, accused, elapsed, mistakes, status, drawn }) {
-  save(rules.id, { day, cells, accused, elapsed, mistakes, status, drawn, clues: rules.clueTexts(riddle) });
+function saveDaily(rules, { riddle, day, cells, accused, elapsed, mistakes, status, drawn, decoded, helps }) {
+  save(rules.id, { day, cells, accused, elapsed, mistakes, status, drawn, decoded, helps, clues: rules.clueTexts(riddle) });
 }
 
 // rules : { id, create, emptyCells, isWon, checkClues, clueTexts }, une constante par mode
@@ -58,8 +59,8 @@ export function useGame(rules, { mode, onWin }) {
       return;
     }
     let grid = toGrid(cells);
-    let before = rules.checkClues(game.riddle, toGrid(game.cells));
-    let after = rules.checkClues(game.riddle, grid);
+    let before = rules.checkClues(game.riddle, toGrid(game.cells), game.decoded);
+    let after = rules.checkClues(game.riddle, grid, game.decoded);
     // Une fausse piste : un indice qui vient de passer au rouge.
     let mistakes = game.mistakes + after.filter((valid, i) => valid === false && before[i] !== false).length;
     let won = rules.isWon(game.riddle, accused, grid);
@@ -114,6 +115,21 @@ export function useGame(rules, { mode, onWin }) {
     }
   };
 
+  // L'indice codé passe en clair. S'il est déjà contredit, ce n'est pas une fausse piste.
+  const decode = () => {
+    if (playing) {
+      update({ decoded: true });
+    }
+  };
+
+  // D'abord le nom du code, puis le message. Chaque aide compte comme une fausse piste.
+  const help = () => {
+    let gift = game.helps === 0 ? "Savoir de quel code il s'agit ?" : "Lire le message en clair ?";
+    if (playing && !game.decoded && window.confirm(`${gift} Cette aide coûte un 🟥.`)) {
+      update({ helps: game.helps + 1, mistakes: game.mistakes + 1, decoded: game.helps > 0 });
+    }
+  };
+
   // L'accusation finale : un seul essai.
   const conclude = (right) => {
     if (!playing) {
@@ -146,6 +162,8 @@ export function useGame(rules, { mode, onWin }) {
     reset: () => play(empty, null), // un coup comme un autre : il s'annule aussi
     canReset,
     draw,
+    decode,
+    help,
     conclude,
     reveal,
     restart,

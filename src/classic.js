@@ -2,6 +2,7 @@
 import { Actor, WEAPONS } from './actors.js'
 import { confession, label, sentence, testimony, traceText } from './phrases.js'
 import { randomChoice, randomFloat, randomInt, randomShuffle } from './random.js'
+import { CODES, codeOfDay, makeSecret } from './secret.js'
 
 function setDifference(setA, setB) {
   let _difference = new Set(setA);
@@ -426,8 +427,8 @@ export function drawCase() {
   return { table, culprit, testimonies, options, solution: { grid: table, accused: names[culprit] } };
 }
 
-// Tire une nouvelle énigme. day : le jour de l'énigme du jour, rien pour une partie libre.
-export function newRiddle(day = null) {
+// Une énigme, avant d'en coder un indice.
+function drawRiddle(day) {
   let { table, culprit, testimonies, options, solution } = drawCase();
   let withTraces = day === null || day >= TRACES_FROM;
   let traces = withTraces ? generateTraces(table, testimonies[culprit]) : [];
@@ -436,6 +437,26 @@ export function newRiddle(day = null) {
   let relations = [...traces, ...removeUselessRelations(clues, testimonies, solution.accused, table, traces)];
   return { relations, testimonies, solution, options };
 }
+
+// Tire une nouvelle énigme. day : le jour de l'énigme du jour, rien pour une partie libre.
+// code : pour en imposer un, dans les tests.
+export function newRiddle(day = null, code = day === null ? randomChoice(CODES) : codeOfDay(day)) {
+  for (;;) {
+    let riddle = drawRiddle(day);
+    if (code === null) {
+      return riddle;
+    }
+    let secret = makeSecret(code, riddle, chosenKinds);
+    if (secret !== null) {
+      return { ...riddle, secret };
+    }
+  }
+}
+
+// L'état de chaque indice ; celui qui est encore codé ne dit rien.
+export const checkClues = ({ relations, secret }, grid, decoded) => relations.map((relation, i) => (
+  secret?.index === i && !decoded ? null : checkRelation(relation, grid)
+));
 
 // cells[catégorie][suspect] = { value, out } : le choix du joueur ("" s'il hésite encore)
 // et les valeurs qu'il a barrées. Les noms sont connus dès le départ.

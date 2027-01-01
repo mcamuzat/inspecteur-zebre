@@ -5,6 +5,7 @@ On y joue ici : https://mcamuzat.github.io/inspecteur-zebre/
 
 - **L'enquête** : retrouver le lieu, l'arme et le mobile de chaque suspect.
   Une empreinte sur une arme ou un ADN dans un lieu se compare avec les fiches.
+  Un des indices est codé, avec un code différent chaque jour et un décodeur pour le lire.
 - **Soirée mortelle** : retrouver où était chacun, heure par heure.
 - **Le flair** : acheter ses indices un par un, et accuser dès qu'on en sait assez.
   Un seul essai ; moins on dépense, meilleur est le score.

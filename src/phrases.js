@@ -150,6 +150,11 @@ export function roomWords(value) {
 
 export const weaponWords = (value) => ({ the: WORDS.Weapon[value].seen.replace(/^avec /, "") });
 
+// La partie d'une phrase qui nomme la valeur : « dans la cuisine », « la hache », « par amour ».
+export const complement = (item) => (item.kind === "Motivation"
+  ? word(item).is.replace(/^a agi /, "")
+  : word(item).seen.replace(/^avec /, ""));
+
 // Le mot de la fin : items décrit le coupable, son nom d'abord.
 export function confession([name, ...rest]) {
   const facts = rest.map(is);

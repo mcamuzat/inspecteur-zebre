@@ -1,11 +1,13 @@
 // Mode « L'enquête » : le lieu, l'arme et le mobile de chaque suspect.
+import { useState } from 'react'
 import { Actor } from './actors.js'
 import {
-  checkRelation, checkTestimony, chosenKinds, emptyCells, isWon, newRiddle, verdict,
+  checkClues, checkTestimony, chosenKinds, emptyCells, isWon, newRiddle, verdict,
 } from './classic.js'
 import { Dna, Fingerprint } from './Forensics.jsx'
 import NoteCell from './NoteCell.jsx'
 import { icon, kindLabel, label } from './phrases.js'
+import { CodedClue, Decoder } from './Secret.jsx'
 import { Actions, Clue, Description, Header, NotesHelp, Testimonies, Verdict } from './ui.jsx'
 import { useGame } from './useGame.js'
 
@@ -52,8 +54,16 @@ export const Trace = ({text, kind, person}) => {
   return <span className="trace">{text} : <Drawing name={person} title={text}/></span>;
 }
 
-const Clues = ({grid, relations, rooms}) => {
-  let outside = rooms.filter((x) => !Actor.room[x].inside);
+const Clues = ({game}) => {
+  const [decoderOpen, setDecoderOpen] = useState(false);
+  let { grid, accused, riddle, decoded, done, helps } = game;
+  let { relations, secret, options } = riddle;
+  let outside = options[chosenKinds.indexOf("Room")].filter((x) => !Actor.room[x].inside);
+  let readable = decoded || done;
+  let isCoded = (i) => secret?.index === i && !readable;
+  let states = checkClues(riddle, grid, readable);
+  // La grille est pleine, mais ce n'est pas gagné : on rappelle l'indice sans dire s'il est respecté.
+  let isStuck = secret && !readable && accused !== null && grid.every((row) => !row.includes(""));
   return (
     <section className="panel">
       <h2>Indices</h2>
@@ -61,14 +71,21 @@ const Clues = ({grid, relations, rooms}) => {
         <p className="hint">À l&apos;extérieur : {outside.map((x) => label("Room", x)).join(", ")}.</p>
       )}
       <ul className="clues">
-        {relations.map((relation, i) => (
-          <Clue key={i} valid={checkRelation(relation, grid)}>
+        {relations.map((relation, i) => isCoded(i) ? (
+          <CodedClue key={i} secret={secret} helps={helps} onHelp={game.help} onDecoded={game.decode}
+            decoderOpen={decoderOpen} onToggleDecoder={() => setDecoderOpen(!decoderOpen)}/>
+        ) : (
+          <Clue key={i} valid={states[i]}>
             {relation[4] ? <Trace text={relation[3]} {...relation[4]}/> : relation[3]}
           </Clue>
         ))}
       </ul>
-      {relations.some(({ 3: text }) => text.includes("connaît")) && (
+      {relations.some(({ 3: text }, i) => !isCoded(i) && text.includes("connaît")) && (
         <p className="hint">Personne ne se « connaît » soi-même : ce sont toujours deux suspects différents.</p>
+      )}
+      <p role="status" className="hint">{isStuck && "Il te reste un indice à décoder."}</p>
+      {decoderOpen && secret?.cipher && !done && (
+        <Decoder secret={secret} decoded={decoded} onDecoded={game.decode} onClose={() => setDecoderOpen(false)}/>
       )}
     </section>
   );
@@ -79,8 +96,10 @@ const RULES = {
   create: newRiddle,
   emptyCells,
   isWon: (riddle, accused, grid) => isWon(riddle, grid, accused),
-  checkClues: ({ relations }, grid) => relations.map((relation) => checkRelation(relation, grid)),
-  clueTexts: ({ relations }) => relations.map((relation) => relation[3]),
+  checkClues,
+  clueTexts: ({ relations, secret }) => (
+    [...relations.map((relation) => relation[3]), ...(secret ? [`${secret.code} ${secret.index}`] : [])]
+  ),
 };
 
 export default function Classic(props) {
@@ -107,7 +126,8 @@ export default function Classic(props) {
         <div className="panels">
           <Testimonies title="Témoignages" accused={accused} onAccuse={game.accuse}
             lines={riddle.testimonies.map((t) => ({ ...t, valid: checkTestimony(t, accused, grid) }))}/>
-          <Clues grid={grid} relations={riddle.relations} rooms={riddle.options[chosenKinds.indexOf("Room")]}/>
+          {/* Une autre énigme : le décodeur repart de zéro. */}
+          <Clues key={RULES.clueTexts(riddle).join()} game={game}/>
         </div>
         <Actions game={game}/>
       </main>

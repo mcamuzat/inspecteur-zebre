@@ -122,7 +122,7 @@ export const Verdict = ({mode, game, streak, text, summary, result}) => (
       <section className={game.won ? "victory" : "victory revealed"}>
         <h2>{game.won ? "Affaire résolue\u00a0!" : game.status === "lost" ? "Mauvaise accusation" : "La solution"}</h2>
         <p>{text}</p>
-        {game.won && <p>{summary ?? `Temps : ${formatTime(game.elapsed)}. Fausses pistes : ${game.mistakes}.`}</p>}
+        {game.won && <p>{summary ?? `Temps : ${formatTime(game.elapsed)}. ${game.riddle.secret ? "Fausses pistes et aides" : "Fausses pistes"} : ${game.mistakes}.`}</p>}
         {game.won && game.isDaily && <Share key={game.dailyDay} text={shareText({ ...game, day: game.dailyDay, mode, streak, result })}/>}
       </section>
     )}
