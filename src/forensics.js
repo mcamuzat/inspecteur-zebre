@@ -1,6 +1,6 @@
 // L'empreinte digitale et l'ADN de chaque suspect, dessinés par calcul :
 // une même personne a toujours les mêmes, d'une énigme à l'autre.
-import { randomFloat, withSeed } from './random.js'
+import { randomFloat, withOldSeed } from './random.js'
 
 // ------------------------------------------------------------- l'empreinte
 // Les crêtes suivent un champ de directions. Il tourne autour de deux sortes de points :
@@ -107,7 +107,7 @@ export const DNA_WIDTH = 40;
 export const DNA_HEIGHT = 100;
 const BANDS = 14;
 
-const drawDna = (name) => withSeed(`adn:${name}`, () => (
+const drawDna = (name) => withOldSeed(`adn:${name}`, () => (
   Array.from({ length: BANDS }, () => [0, 2, 4.5][Math.floor(randomFloat() * 3)])
 ));
 

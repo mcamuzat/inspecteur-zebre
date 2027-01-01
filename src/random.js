@@ -53,9 +53,12 @@ function using(source, draw) {
 // Même graine, mêmes tirages : c'est ce qui donne à tous la même énigme du jour.
 export const withSeed = (seed, draw) => using(generator(seed), draw);
 
+// L'ancien générateur, seulement pour ce qui a déjà été montré aux joueurs.
+export const withOldSeed = (seed, draw) => using(seed, draw);
+
 // Les énigmes parues avant NEW_SEEDS_FROM gardent l'ancien générateur, donc le même tirage.
 const NEW_SEEDS_FROM = "2027-01-02";
 
 export const withDay = (day, mode, draw) => (
-  using(day < NEW_SEEDS_FROM ? `${day}:${mode}` : generator(`${day}:${mode}`), draw)
+  (day < NEW_SEEDS_FROM ? withOldSeed : withSeed)(`${day}:${mode}`, draw)
 );

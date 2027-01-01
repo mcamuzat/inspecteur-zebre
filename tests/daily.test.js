@@ -83,6 +83,11 @@ test("chaque suspect a son empreinte et son ADN", () => {
   }));
 });
 
+test("l'ADN des suspects ne change pas d'une version à l'autre", () => {
+  let all = JSON.stringify(Object.keys(Actor.people).map(dna));
+  assert.equal(createHash("sha256").update(all).digest("hex").slice(0, 16), "0176ee640575ce62");
+});
+
 test("flair : les cartes sont vraies, suffisent, et le score se juge", () => {
   for (let i = 0; i < 15; ++i) {
     let { cards, testimonies, solution, par } = withSeed(`flair ${i}`, newFlair);
